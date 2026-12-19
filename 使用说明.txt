@@ -1,5 +1,5 @@
-﻿TransWin · 窗口半透明小工具  v1.7
-================================
+TransWin · 窗口半透明小工具  v1.8  （中文 / English，英文部分从文件后半开始）
+==========================================================================
 
 作用：把任意窗口整体调成半透明，直接透出壁纸（不模糊，类似程序卡死时那种"幽灵窗口"观感）。
 单文件 exe，无需安装、不需要下载 .NET、不需要管理员权限。
@@ -18,9 +18,9 @@
       会拒绝被改，需要让 TransWin 也以管理员身份运行才能调它们。
 
 首次运行会在 %TEMP% 下生成三个小文件，删掉不影响使用：
-  TransWin.status    当前热键绑定、钩子状态、计数（排查用）
+  TransWin.status     当前热键绑定、钩子状态、计数（排查用）
   TransWin.wheels.txt 滚轮/热键动作日志（排查用）
-  TransWin.taskbar   任务栏目标不透明度（自动维持用）
+  TransWin.taskbar    任务栏目标不透明度（自动维持用）
 
 主要用法：标题栏滚轮
 --------------------------------
@@ -38,7 +38,7 @@
 --------------------------------
 Windows 标准窗口的标题栏属于非客户区，直接按 DWM 边框算高度即可。
 但 QQ、Docker、Chrome、VS Code 这类程序把标题栏画在自己的客户区里（窗口类通常是
-Chrome_WidgetWin_1），标准算法会判错位置。所以现在同时用三条判据，取最大值再封顶：
+Chrome_WidgetWin_1），标准算法会判错位置。所以同时用三条判据，取最大值再封顶：
 
   1) DWM 标准标题栏高度（含上边框，按 DPI 换算）
   2) 沿窗口顶边往下给窗口发 WM_NCHITTEST，问它"这个点算不算 HTCAPTION（可拖拽标题区）"。
@@ -78,7 +78,6 @@ Windows 11 的任务栏（Shell_TrayWnd / 副屏 Shell_SecondaryTrayWnd）同样
 注意：桌面（Progman/WorkerW）仍然不允许调，避免把壁纸弄成半透明；
 托盘溢出窗口、Alt+Tab 切换器这类系统 UI 也不参与。
 
-
 托盘图标（右下角）
 --------------------------------
 双击                      查看使用说明 / 当前生效的快捷键
@@ -106,7 +105,7 @@ Windows 11 的任务栏（Shell_TrayWnd / 副屏 Shell_SecondaryTrayWnd）同样
   2. 连拍两张做基线（排除画面抖动）；
   3. 把不透明度压到 24% 再拍一张；
   4. 比较前后差异，给出"能 / 不能"的结论，并附类名、扩展样式、判定带高度、错误码。
-把这段文字发给我，就能定位是"窗口不吃 alpha"还是"标题栏判定没命中"。
+把这段文字发出来（issue），就能定位是"窗口不吃 alpha"还是"标题栏判定没命中"。
 
 常见失败原因（按概率排序）
 --------------------------------
@@ -137,18 +136,21 @@ HungWindowFromGhostWindow 和"关掉自己"的 DisableProcessWindowsGhosting，
 · 透明度是整窗统一 alpha，文字会跟着一起变淡；壁纸很花时建议别低于 63%。
 · 目标窗口若自身用了色键透明（很少见），本工具会保留其原有色键设置。
 · 极少数程序把"标题栏滚动"当功能用，此时该手势会被本工具拦走。
+· 部分 UWP / WS_EX_NOREDIRECTIONBITMAP 窗口可能不吃 alpha；管理员程序需同样提权。
 
 特殊用法（命令行）
 --------------------------------
 TransWin.exe 0x00123456 180      给指定窗口设置 alpha（0-255），成功返回 0
 TransWin.exe --diag 0x00123456   对指定窗口跑一次诊断并打印结论
+TransWin.exe --taskbar 70        任务栏设成 70% 不透明
+TransWin.exe --autostart on      开启开机自启（off / status）
 
 排查与日志
 --------------------------------
-%TEMP%\TransWin.status      启动时写入：pid、实际绑定的 cycle/reset 键、鼠标钩子状态
+%TEMP%\TransWin.status      启动时写入：pid、实际绑定的 cycle/reset/up/down 键、鼠标钩子状态、screen 尺寸
 %TEMP%\TransWin.log         异常日志（正常运行时不存在）
-%TEMP%\TransWin.debug.txt   设环境变量 TRANS_DEBUG=1 后启动，记录每个滚轮事件的判定过程和
-                            判定带计算过程（std / probe / relaxed / cap / 最终值）
+%TEMP%\TransWin.debug.txt   设环境变量 TRANS_DEBUG=1 后启动，记录每个滚轮事件的判定过程和判定带计算过程
+%TEMP%\TransWin.wheels.txt  滚轮/热键动作日志（含 cur= 实时坐标交叉验证）
 
 注意：第一个候选键 Ctrl+Alt+T 在本机已被其他程序占用，程序会自动退到
 Ctrl+Alt+Shift+T 这类备选组合，因此不同电脑上热键可能不同——以 status 文件或托盘说明为准。
@@ -157,26 +159,29 @@ Ctrl+Alt+Shift+T 这类备选组合，因此不同电脑上热键可能不同—
 --------------------------------
 · 程序启动时立刻 SetProcessDpiAwarenessContext(PER_MONITOR_AWARE_V2)：
   低级鼠标钩子给的是物理像素坐标，而 DPI 不感知进程的 WindowFromPoint 会被虚拟化，
-  缩放不是 100% 时两者混用就会判错位置（本机 150% 缩放实测踩过）。
+  缩放不是 100% 时两者混用就会判错位置（150% 缩放实测踩过）。
 · 标题栏高度用 GetSystemMetricsForDpi(SM_CAPTION+SM_CYSIZEFRAME+SM_CXPADDEDBORDER) 计算，
   DPI 取 max(GetDpiForWindow, GetDpiForSystem)：老式不感知 DPI 的程序由 DWM 按系统 DPI 缩放标题栏。
 · WM_NCHITTEST 用 SendMessageTimeout + SMTO_ABORTIFHUNG(40ms) 发送，卡死的窗口才不会把钩子拖垮。
 · 判定带按窗口尺寸缓存 2 秒，避免每个滚轮事件都去发消息探测。
 · 点托盘菜单时前台窗口会变成任务栏，所以用 500ms 定时器记住"上一个真实窗口"。
 · 单实例：命名互斥体保护，重复启动直接退出，避免多个实例抢鼠标钩子。
+· 触控板一次滑动产生几十个 delta 2~30 的小事件，累计满 120 才算一格。
 
 编译（如需修改源码）
 --------------------------------
 csc /nologo /codepage:65001 /target:winexe /platform:anycpu /optimize+ /out:TransWin.exe ^
     /r:System.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll TransWin.cs
 （csc 位于 C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe）
+推荐直接用仓库里的 build.ps1（自动生成图标、带版本信息、同时构建 WndDiag.exe）。
 
 配套工具 WndDiag.exe（批量体检）
 --------------------------------
 WndDiag.exe                       列出所有可见窗口，逐个试 WS_EX_LAYERED 透明度并报告
 WndDiag.exe --visual 0x12345      对单个窗口做"基线 + 效果"截图对比，给能/不能的结论
 WndDiag.exe --accent 0x12345      测试 SetWindowCompositionAttribute 的 accent 路径是否可用
-排查"滚轮没反应"（0.14 版新增）
+
+排查"滚轮没反应"（托盘菜单）
 --------------------------------
 托盘右键 -> "记录滚轮日志（30 秒）"：开始记录后到目标窗口标题栏滚动两下，
 30 秒后弹窗列出每一次滚轮事件的完整判定：
@@ -193,5 +198,238 @@ WndDiag.exe --accent 0x12345      测试 SetWindowCompositionAttribute 的 accen
 也可以不点菜单：直接滚两下，然后查看 %TEMP%\TransWin.status 里的
 wheels_seen / wheels_handled 两个计数就能判断是哪一层的问题。
 
-起效对象变了：现在按"光标正下方那个窗口"算，不再要求它是前台窗口。
-所以悬停即可，不必先点一下窗口。
+起效对象：按"光标正下方那个窗口"算，不要求它是前台窗口；悬停即可，不必先点一下窗口。
+
+
+==========================================================================
+English
+==========================================================================
+
+TransWin — a tiny tool that makes any window uniformly translucent
+(whole-window alpha, no blur — the same look as a hung "ghost" window).
+
+Single exe. No installation, no .NET download, no administrator rights.
+
+Quick start (three steps on a new machine)
+--------------------------------
+1. Copy TransWin.exe anywhere on the target machine (desktop, USB stick, D: drive — no install).
+2. Double-click it. No window appears; a small blue icon shows up in the notification area.
+3. Click the window you want to adjust and press Alt+Down; or right-click the tray icon for the menu.
+
+Requirements
+--------------------------------
+OS:      Windows 10 1809 or later / Windows 11 (32-bit and 64-bit, AnyCPU)
+Runtime: .NET Framework 4.8 (built into Windows 10 1903+ and Windows 11)
+Rights:  A normal user is enough. Programs running as administrator will refuse the change;
+         run TransWin as administrator too if you need to adjust them.
+
+On first run three small files are created in %TEMP%; deleting them is harmless:
+  TransWin.status      active hotkeys, hook state, counters (diagnostics)
+  TransWin.wheels.txt  wheel / hotkey action log (diagnostics)
+  TransWin.taskbar     desired taskbar opacity (used for auto re-apply)
+
+Main usage: wheel over the title bar
+--------------------------------
+1. Click the target window once so it becomes the foreground (focused) window.
+2. Move the mouse onto its title bar and scroll:
+     scroll up   = more opaque (clearer)
+     scroll down = more transparent
+3. Each notch is 15 levels (about 6%). The most transparent state is 90% transparent
+   (10% opacity, alpha 26), so a window never becomes invisible.
+
+Scrolling inside the window content works exactly as before — web pages, documents and lists
+are unaffected. Wheel events with the left or right mouse button held are not intercepted,
+so dragging, selection and zooming keep working.
+
+How the title bar is detected (covers three kinds of programs)
+--------------------------------
+For standard Windows windows the title bar is non-client area, so the DWM frame height is enough.
+But QQ, Docker, Chrome and VS Code draw the title bar inside their own client area (window class
+is usually Chrome_WidgetWin_1), where the standard formula gets the wrong position. TransWin
+combines three criteria, takes the maximum and caps it:
+
+  1) DWM standard caption height (including the top border, scaled by DPI)
+  2) WM_NCHITTEST probes down from the top edge: "is this point HTCAPTION (draggable caption)?"
+     Chromium/Electron answer honestly; Docker answered up to 45 physical pixels.
+     QQ always answers HTCLIENT (it handles dragging itself), so criterion 3 is needed.
+  3) If the top strip falls on a child window inside the client area, the app draws its own
+     title bar, so relax to 44 logical pixels as a fallback.
+
+The final band is capped at 56 logical pixels (about 84 physical pixels at 150% scaling).
+Measured: QQ 76 physical pixels, Docker 84, a standard WinForms window 58.
+Full-screen windows (flush with the monitor edges) are never relaxed; only the real standard
+title bar applies, so scrolling inside a full-screen app's content is not hijacked.
+
+Keyboard shortcuts (most reliable, independent of the mouse position)
+--------------------------------
+Alt + Up              more opaque (clearer), 15 levels per press (about 6%)
+Alt + Down            more transparent, down to 90% transparency (10% opacity)
+Alt + Shift + Up/Down fallback when the two keys above are taken by another program
+Ctrl + Alt + Shift + R    restore the current window to 100%
+Ctrl + Alt + Shift + T    cycle opacity: 100% -> 86% -> 75% -> 63% -> 51% -> 100%
+
+Note: once Alt+Up / Alt+Down are registered globally, Explorer's "go up one folder" shortcut
+stops working. If you do not want to sacrifice those keys, change the first entries of
+UpCandidates / DownCandidates in the source to Alt+Shift+Up/Down (the fallback chain already exists).
+
+Taskbar transparency
+--------------------------------
+The Windows 11 taskbar (Shell_TrayWnd, and Shell_SecondaryTrayWnd on secondary monitors) can be
+adjusted too. Three ways:
+
+  1) Hover wheel: put the cursor on the taskbar and scroll (the whole bar counts, no title bar)
+  2) Tray menu: right-click the tray icon -> Taskbar opacity -> 100% / 90% / 80% / 70% / 60% / 50%
+  3) Command line: TransWin.exe --taskbar 70
+
+Measured: alpha maps exactly to the percentage (70% -> 178, 50% -> 128, 100% -> 255) and it
+does not bounce back within 8 seconds. When Explorer repaints the taskbar it clears the layered
+style; TransWin checks every 5 seconds and re-applies it (logged as
+"taskbar style lost -> re-applied").
+
+Note: the desktop (Progman / WorkerW) is still blocked so the wallpaper never becomes
+translucent; shell UI such as the tray overflow window and the Alt+Tab switcher is excluded too.
+
+Tray icon (notification area)
+--------------------------------
+Double-click                   show the manual / currently active hotkeys
+Right-click -> Diagnose current window   test whether this window can be made translucent, with reason and band height
+Right-click -> Taskbar opacity           100% / 90% / 80% / 70% / 60% / 50%
+Right-click -> Start with Windows (run at logon)   tick to enable, click again to disable (default off)
+Right-click -> Restore all windows to opaque
+Right-click -> Exit
+
+About auto-start
+--------------------------------
+Enabling it writes one entry under HKCU\Software\Microsoft\Windows\CurrentVersion\Run:
+  TransWin = "full path to the program"
+It affects the current user only: no system folders, no administrator rights, no scheduled task.
+To remove it, untick the option and delete the exe.
+
+Because the full path is recorded:
+  - if you move the exe to another folder after enabling it, auto-start breaks
+    (the menu tick automatically turns back to unchecked)
+  - just tick it again after moving the file
+  - command line: TransWin.exe --autostart on / off / status
+
+What if a window will not change
+--------------------------------
+Right-click the tray icon -> "Diagnose current window". It will:
+  1. bring the window to the foreground;
+  2. take two screenshots as a baseline (to rule out screen flicker);
+  3. force opacity down to 24% and take another screenshot;
+  4. compare the difference and report can / cannot, with class name, extended style,
+     band height and error code.
+Paste that text into an issue and it will be clear whether the window rejects alpha or the
+title bar hit-test missed.
+
+Common failure causes (most likely first)
+--------------------------------
+1. Cursor is outside the band (> 56 logical pixels) -> move up to the middle of the title bar,
+   or use Ctrl+Alt+wheel.
+2. The target program runs as administrator -> access denied (error 5). Run TransWin as
+   administrator too.
+3. The window has no title bar (borderless window, exclusive full-screen game, some players) ->
+   use Ctrl+Alt+wheel.
+4. The window content is submitted directly to DWM via DirectComposition and has no redirection
+   bitmap -> whole-window alpha is impossible.
+5. The target window is cloaked by DWM (on another virtual desktop) -> cannot be measured.
+
+Why "a hung window becomes translucent" cannot simply be copied
+--------------------------------
+The translucency Windows shows for a hung program is USER32/DWM "window ghosting": after a thread
+fails to process messages for 5 seconds (hard-coded, not configurable) the system snapshots the
+client area, hides the original window and shows a stand-in window of class "Ghost"; the system
+controls its transparency and it changes with interaction. The whole pipeline is private; only
+GhostWindowFromHungWindow / HungWindowFromGhostWindow for querying and
+DisableProcessWindowsGhosting to turn it off are exported. There is no "set this window to N%
+opaque" entry point, so the only way is what TransWin does:
+WS_EX_LAYERED + SetLayeredWindowAttributes on the window.
+
+How it works
+--------------------------------
+Add the WS_EX_LAYERED extended style to the window, then call SetLayeredWindowAttributes to set
+a uniform alpha. It is the system's native composition layer, done purely with external API calls:
+nothing is injected into the target process, no file is modified, no registry key is touched.
+
+Known limitations
+--------------------------------
+- Classic Win32 programs work best: Notepad, cmd, VS Code, WeChat/QQ, most clients.
+- Transparency is one uniform alpha for the whole window, so text fades too; with a busy
+  wallpaper keep it at 63% or higher.
+- If the target window uses colour-key transparency itself (rare), TransWin preserves its
+  original colour key.
+- A very few programs use "scroll on the title bar" as a feature; that gesture will be taken
+  by TransWin.
+- Some UWP / WS_EX_NOREDIRECTIONBITMAP windows may ignore alpha; administrator programs need
+  TransWin elevated too.
+
+Special usage (command line)
+--------------------------------
+TransWin.exe 0x00123456 180      set alpha (0-255) on the given window, returns 0 on success
+TransWin.exe --diag 0x00123456   run diagnostics on the given window and print the result
+TransWin.exe --taskbar 70        set taskbar opacity to 70%
+TransWin.exe --autostart on      enable auto-start (off / status)
+
+Diagnostics and logs
+--------------------------------
+%TEMP%\TransWin.status      written at startup: pid, active cycle/reset/up/down keys, hook state, screen size
+%TEMP%\TransWin.log         exception log (absent during normal operation)
+%TEMP%\TransWin.debug.txt   with environment variable TRANS_DEBUG=1, logs every wheel decision and band calculation
+%TEMP%\TransWin.wheels.txt  wheel / hotkey action log (includes cur= live cursor cross-check)
+
+Note: the first candidate Ctrl+Alt+T is taken by another program on some machines, so TransWin
+falls back to combinations like Ctrl+Alt+Shift+T. Hotkeys may therefore differ between machines —
+trust the status file or the tray help.
+
+Implementation notes (read before changing the code)
+--------------------------------
+- The process sets SetProcessDpiAwarenessContext(PER_MONITOR_AWARE_V2) immediately at startup:
+  the low-level mouse hook reports physical pixels, while WindowFromPoint in a DPI-unaware
+  process is virtualized; mixing them at non-100% scaling hits the wrong window (seen at 150%).
+- Caption height comes from GetSystemMetricsForDpi(SM_CAPTION + SM_CYSIZEFRAME +
+  SM_CXPADDEDBORDER), with DPI = max(GetDpiForWindow, GetDpiForSystem): legacy DPI-unaware
+  programs have their caption scaled by DWM at the system DPI.
+- WM_NCHITTEST is sent with SendMessageTimeout + SMTO_ABORTIFHUNG (40 ms) so a hung window
+  cannot stall the hook.
+- The band is cached per window size for 2 seconds, so not every wheel event probes with messages.
+- When the tray menu is clicked the foreground window becomes the taskbar, so a 500 ms timer
+  remembers the "last real window".
+- Single instance: protected by a named mutex; a second launch exits immediately so multiple
+  instances cannot fight over the mouse hook.
+- A touchpad swipe produces dozens of delta 2-30 events; they accumulate to 120 before one step.
+
+Building (if you modify the source)
+--------------------------------
+csc /nologo /codepage:65001 /target:winexe /platform:anycpu /optimize+ /out:TransWin.exe ^
+    /r:System.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll TransWin.cs
+(csc lives in C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe)
+The repository's build.ps1 is recommended: it regenerates the icon, embeds version info and
+also builds WndDiag.exe.
+
+Companion tool WndDiag.exe (batch check-up)
+--------------------------------
+WndDiag.exe                       list all visible windows, try WS_EX_LAYERED alpha on each and report
+WndDiag.exe --visual 0x12345      "baseline + effect" screenshot comparison for one window, can / cannot verdict
+WndDiag.exe --accent 0x12345      test whether the SetWindowCompositionAttribute accent path works
+
+Troubleshooting "the wheel does nothing" (tray menu)
+--------------------------------
+Right-click the tray icon -> "Log wheel events for 30 s": start it, scroll twice on the target
+window's title bar, and after 30 seconds a dialog lists every wheel event with its full decision:
+
+  delta= -120 pt=(662,506) offsetY= 56  target=0x1d0a2e ... title => HANDLED
+  delta= -120 pt=(662,491) offsetY= 292 target=0x604fe ... band=76 => pass
+
+Look at three things:
+  1) Is anything logged at all? Nothing means the hook never received the wheel event
+     (blocked by security software or a driver, or not the newest instance) — try running
+     TransWin as administrator.
+  2) Is handled increasing? If yes but the window does not change, the window rejects alpha
+     (use "Diagnose current window" for the reason).
+  3) offsetY and band on the pass line: offsetY > band means the cursor is outside the band.
+
+You can also skip the menu: scroll twice and check wheels_seen / wheels_handled in
+%TEMP%\TransWin.status to see which layer is failing.
+
+Target selection: the window directly under the cursor is used, it does not have to be the
+foreground window — hovering is enough, no need to click first.

@@ -1,5 +1,7 @@
 # TransWin
 
+**中文** | [English](#english)
+
 把任意 Windows 窗口整窗调成半透明，直接透出后面的壁纸——就是程序卡死时那种「幽灵窗口」的观感，只是这次是你能随时开关的。
 
 **不做模糊**，不是 Mica/亚克力那种给背景上色的效果，而是真把窗口本身的不透明度降下去（`WS_EX_LAYERED` + `SetLayeredWindowAttributes`）。
@@ -18,6 +20,7 @@
 - **开机自启**：托盘菜单一键开关，写 `HKCU\...\Run`，不碰系统目录
 - **托盘菜单**：窗口诊断、任务栏透明度、开机自启、恢复全部
 - **单实例**、Per-Monitor V2 DPI 感知、普通权限运行
+- 文档与界面中英双语
 
 ## 快速开始
 
@@ -25,7 +28,7 @@
 2. 双击 `TransWin.exe`（不弹窗口，托盘里多一个蓝色小图标）
 3. 点一下要调的窗口，按 `Alt+↓` 试试；或者把鼠标放到标题栏上滚轮
 
-详细说明见 [使用说明.txt](使用说明.txt)。
+详细说明见 [使用说明.txt](使用说明.txt)（中英双语）。
 
 ## 用法
 
@@ -119,7 +122,7 @@ TransWin.ico       图标（多尺寸，7 帧）
 IcoGen.cs          图标生成器（纯代码绘制）
 WndDiag.cs         窗口诊断工具源码
 build.ps1          一键构建
-使用说明.txt        完整使用文档
+使用说明.txt        完整使用文档（中英双语）
 ```
 
 ## 测试环境
@@ -130,14 +133,131 @@ Windows 11 Pro 10.0.26300 / 2560×1600 @150% / .NET Framework 4.8
 
 ## English
 
-**TransWin** makes any Windows window uniformly translucent (no blur) — the same look as a hung "ghost" window, but under your control.
+[中文](#transwin) | **English**
 
-- Hover a window's title bar and scroll to change opacity (works with custom-drawn title bars like QQ, Docker, Electron)
-- `Alt+↑` / `Alt+↓` to adjust, `Ctrl+Alt+Shift+R` to reset, `Ctrl+Alt+Shift+T` to cycle presets
-- Taskbar transparency, tray menu, optional auto-start
-- Single exe, no installer, no admin rights, Windows 10 1809+ / Windows 11
+Make any Windows window uniformly translucent so the wallpaper shows through — the same look as a hung "ghost" window, except you are in control.
 
-Build with `build.ps1` (only needs the `csc.exe` shipped with .NET Framework 4.8).
+**No blur.** This is not Mica/acrylic background tinting; it actually lowers the window's own opacity (`WS_EX_LAYERED` + `SetLayeredWindowAttributes`).
+
+Single exe, no runtime to install, no admin rights needed, **Windows 10 1809+ / Windows 11**.
+
+### Features
+
+- **Wheel over the title bar** to change opacity: scroll up for clearer, down for more transparent
+- **Works with custom-drawn title bars**: QQ, Docker, Chrome/Electron and similar apps
+- **Touchpad aware**: dozens of tiny `delta` events from one swipe are accumulated into one step instead of slamming to the limit
+- **Keyboard shortcuts**: `Alt+↑` / `Alt+↓` to adjust, `Ctrl+Alt+Shift+R` to reset to 100%, `Ctrl+Alt+Shift+T` to cycle presets
+- **Taskbar transparency**: taskbar (including secondary monitors), via wheel / tray menu / CLI; auto re-applied after Explorer repaints
+- **Start with Windows**: one-click toggle in the tray menu, writes `HKCU\...\Run`, never touches system folders
+- **Tray menu**: window diagnostics, taskbar opacity, auto-start, reset all
+- **Single instance**, Per-Monitor V2 DPI aware, runs without elevation
+- Documentation and UI are bilingual (Chinese / English)
+
+### Quick start
+
+1. Download the latest `TransWin-v*.zip` from [Releases](https://github.com/SWSP-Git/TransWin/releases) and extract it
+2. Double-click `TransWin.exe` (no window appears; a small blue icon shows up in the tray)
+3. Click the window you want to adjust and press `Alt+↓`, or hover its title bar and scroll
+
+Full manual: [使用说明.txt](使用说明.txt) (Chinese + English).
+
+### Usage
+
+#### Mouse
+
+| Action | Effect |
+|---|---|
+| Wheel over the **title bar** | Scroll up = clearer, scroll down = more transparent |
+| Wheel over the **taskbar** | Adjust taskbar opacity |
+
+Scrolling inside window content is untouched; wheel events with the left/right mouse button held are not intercepted, so drag and selection keep working.
+
+#### Keyboard (no mouse position needed)
+
+| Key | Effect |
+|---|---|
+| `Alt + ↑` | More opaque (+15, about 6%) |
+| `Alt + ↓` | More transparent (-15, down to 90% transparency = alpha 26) |
+| `Ctrl + Alt + Shift + R` | Restore the current window to 100% |
+| `Ctrl + Alt + Shift + T` | Cycle presets 100% / 86% / 75% / 63% / 51% |
+
+If `Alt+↑/↓` is taken by another program, TransWin falls back to `Alt+Shift+↑/↓`, then `Ctrl+Alt+↑/↓`.
+The active bindings are shown in the tray menu and in `%TEMP%\TransWin.status` (`up=` / `down=`).
+
+> Note: once `Alt+↑` / `Alt+↓` are registered globally, Explorer's "go up one folder" shortcut stops working.
+
+#### Tray menu
+
+- **Diagnose current window**: tells you whether the window can be made translucent and why
+- **Taskbar opacity**: 100% / 90% / 80% / 70% / 60% / 50%
+- **Start with Windows (run at logon)**: tick to enable
+- **Restore all windows to opaque**
+
+#### Command line
+
+```
+TransWin.exe 0x00123456 180      set the given window's opacity (0-255) and exit
+TransWin.exe --diag 0x00123456   diagnose a window
+TransWin.exe --taskbar 70        set taskbar opacity to 70%
+TransWin.exe --autostart on      enable auto-start (off / status)
+```
+
+`--autostart status` exit code: 0 = enabled, 3 = disabled.
+
+### How it works
+
+- **Whole-window transparency**: add `WS_EX_LAYERED` to the window, then `SetLayeredWindowAttributes(hwnd, 0, alpha, LWA_ALPHA)`. This is the only public mechanism that can set whole-window alpha on **another process's** window. DWM's Mica/acrylic only tints what is *behind* the window and cannot change opaque content; `DWMWA_REDIRECTIONBITMAP_ALPHA` only works for windows that own a redirection bitmap.
+- **Why the "ghost window" can't be reused**: after a window stops responding for 5 seconds, USER32/DWM swaps it with a snapshot window of class `Ghost` and controls its alpha itself. The only exported APIs are `DisableProcessWindowsGhosting` / `GhostWindowFromHungWindow` / `HungWindowFromGhostWindow` — switches and queries, **no way to set alpha** — so TransWin implements an equivalent effect itself.
+- **Title bar detection** (for custom-drawn title bars):
+  1. DWM standard caption height, scaled by DPI
+  2. `WM_NCHITTEST` probes down the top edge asking "is this HTCAPTION?" (Chromium/Electron answer honestly)
+  3. if the top strip is a child window inside the client area, fall back to 44 logical pixels
+  Final band is capped at 56 logical pixels; full-screen windows get no relaxation.
+- **Touchpad**: one swipe produces dozens of small `delta` events (2–30; a real mouse notch is 120), so TransWin accumulates to 120 before applying one step.
+- **Coordinates**: the process is Per-Monitor V2 DPI aware, otherwise physical pixels from the low-level mouse hook would be misinterpreted as virtual coordinates by `WindowFromPoint`.
+- **Taskbar**: `Shell_TrayWnd` / `Shell_SecondaryTrayWnd` have redirection bitmaps, so the same alpha path works; a timer re-applies it if Explorer clears the layered style.
+
+### Known limitations
+
+- Some UWP / `WS_EX_NOREDIRECTIONBITMAP` windows may ignore alpha (e.g. some Windows Terminal instances, some IME candidate windows)
+- Programs running as administrator require TransWin to be elevated too
+- The desktop (`Progman` / `WorkerW`) is hard-blocked so the wallpaper never turns translucent
+- A few touchpad drivers swallow the `Alt+wheel` combination; use the keyboard shortcuts instead
+
+### Build from source
+
+Only needs `csc.exe` from .NET Framework 4.8 (ships with Windows, nothing to install):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File build.ps1
+```
+
+Output goes to `dist\`: `TransWin.exe` (icon + version info embedded), `WndDiag.exe` (window diagnostics), `使用说明.txt`.
+
+Manual build:
+
+```
+csc /nologo /codepage:65001 /target:winexe /platform:anycpu /optimize+ ^
+    /out:TransWin.exe /win32icon:TransWin.ico ^
+    /r:System.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll ^
+    TransWin.cs AssemblyInfo.cs
+```
+
+### Repository layout
+
+```
+TransWin.cs        main program (tray, mouse hook, hotkeys, opacity, taskbar, auto-start)
+AssemblyInfo.cs    version info
+TransWin.ico       icon (7 sizes)
+IcoGen.cs          icon generator (drawn in code)
+WndDiag.cs         window diagnostics tool source
+build.ps1          one-command build
+使用说明.txt        full manual (Chinese + English)
+```
+
+### Tested on
+
+Windows 11 Pro 10.0.26300 / 2560×1600 @150% / .NET Framework 4.8
 
 ## License
 

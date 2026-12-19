@@ -821,8 +821,8 @@ namespace TransWin
             tray.Visible = true;
 
             ContextMenuStrip menu = new ContextMenuStrip();
-            menu.Items.Add("使用说明 / 已生效快捷键", null, delegate { ShowHelp(); });
-            menu.Items.Add("诊断当前窗口（能不能变半透明）", null, delegate
+            menu.Items.Add("使用说明 / 已生效快捷键  ·  Help / hotkeys", null, delegate { ShowHelp(); });
+            menu.Items.Add("诊断当前窗口  ·  Diagnose window", null, delegate
             {
                 IntPtr fg = CurrentTarget();
                 string report;
@@ -832,13 +832,13 @@ namespace TransWin
                 }
                 catch (Exception ex)
                 {
-                    report = "诊断异常：" + ex.Message;
+                    report = "诊断异常 / diagnostics failed：" + ex.Message;
                 }
-                MessageBox.Show(report, "TransWin 诊断", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show(report, "TransWin 诊断 / Diagnostics", MessageBoxButtons.OK, MessageBoxIcon.Information);
             });
-            menu.Items.Add("记录滚轮日志（30 秒，排查用）", null, delegate { StartWheelLog(); });
+            menu.Items.Add("记录滚轮日志（30 秒）  ·  Log wheel events (30 s)", null, delegate { StartWheelLog(); });
 
-            ToolStripMenuItem tbMenu = new ToolStripMenuItem("任务栏透明度");
+            ToolStripMenuItem tbMenu = new ToolStripMenuItem("任务栏透明度  ·  Taskbar opacity");
             int[] presets = { 100, 90, 80, 70, 60, 50 };
             foreach (int p in presets)
             {
@@ -852,7 +852,7 @@ namespace TransWin
             }
             menu.Items.Add(tbMenu);
 
-            autoStartItem = new ToolStripMenuItem("开机自启（登录 Windows 时运行）");
+            autoStartItem = new ToolStripMenuItem("开机自启（登录时运行）  ·  Start with Windows");
             autoStartItem.Click += delegate
             {
                 bool want = !IsAutoStartEnabled();
@@ -864,20 +864,20 @@ namespace TransWin
                 }
                 else
                 {
-                    MessageBox.Show("写入注册表失败，可能被安全软件拦截：\n" + RunKeyPath,
+                    MessageBox.Show("写入注册表失败，可能被安全软件拦截：\nFailed to write the registry, possibly blocked by security software:\n" + RunKeyPath,
                         "TransWin", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 }
             };
             menu.Items.Add(autoStartItem);
             menu.Opening += delegate { if (autoStartItem != null) autoStartItem.Checked = IsAutoStartEnabled(); };
 
-            menu.Items.Add("恢复全部窗口不透明", null, delegate
+            menu.Items.Add("恢复全部窗口不透明  ·  Restore all windows", null, delegate
             {
                 int n = Opacity.ResetAll();
-                SetStatus("TransWin · 已恢复 " + n + " 个窗口");
+                SetStatus("TransWin · 已恢复 " + n + " 个窗口 / restored " + n);
             });
             menu.Items.Add(new ToolStripSeparator());
-            menu.Items.Add("退出", null, delegate { Application.Exit(); });
+            menu.Items.Add("退出  ·  Exit", null, delegate { Application.Exit(); });
             tray.ContextMenuStrip = menu;
             tray.DoubleClick += delegate { ShowHelp(); };
         }
@@ -885,16 +885,22 @@ namespace TransWin
         static void ShowHelp()
         {
             string text =
-                "调透明度（键盘，最稳）：\n" +
-                "  更透明   " + (downKey != null ? downKey : "（未绑定）") + "\n" +
-                "  更清晰   " + (upKey != null ? upKey : "（未绑定）") + "\n" +
-                "  恢复100% " + (resetKey != null ? resetKey : "（未绑定）") + "\n" +
-                "  循环档位 " + (cycleKey != null ? cycleKey : "（未绑定）") + "\n\n" +
-                "鼠标滚轮：\n" +
-                "  光标停在窗口标题栏上直接滚动；任意位置可用 Alt+滚轮。\n" +
-                "  上滚更清晰、下滚更透明，最透明到 90%。\n\n" +
-                "注意：Alt+↑ / Alt+↓ 被本工具全局占用后，资源管理器的「上一级」快捷键会失效。\n" +
-                "调不动时：右键托盘 -> 记录滚轮日志（30 秒）。";
+                "调透明度（键盘，最稳） / Keyboard (most reliable)\n" +
+                "  更透明 more transparent   " + (downKey != null ? downKey : "(unbound)") + "\n" +
+                "  更清晰 more opaque        " + (upKey != null ? upKey : "(unbound)") + "\n" +
+                "  恢复100% restore 100%     " + (resetKey != null ? resetKey : "(unbound)") + "\n" +
+                "  循环档位 cycle presets    " + (cycleKey != null ? cycleKey : "(unbound)") + "\n\n" +
+                "鼠标滚轮 / Mouse wheel\n" +
+                "  光标停在窗口标题栏上滚：上滚更清晰、下滚更透明，最透明到 90%。\n" +
+                "  Hover a title bar and scroll: up = clearer, down = more transparent (max 90% transparent).\n" +
+                "  任务栏上直接滚也可调；任意位置可用 Alt+滚轮 / Ctrl+Alt+滚轮。\n" +
+                "  Wheel over the taskbar adjusts it too; Alt+wheel or Ctrl+Alt+wheel anywhere in a window.\n\n" +
+                "注意 / Note\n" +
+                "  Alt+↑ / Alt+↓ 被全局占用后，资源管理器的「上一级」快捷键会失效。\n" +
+                "  Once Alt+Up / Alt+Down are registered globally, Explorer's \"go up one folder\" shortcut stops working.\n" +
+                "调不动时 / If nothing happens\n" +
+                "  右键托盘 -> 记录滚轮日志（30 秒） / Right-click tray -> Log wheel events (30 s)\n" +
+                "  右键托盘 -> 诊断当前窗口 / Right-click tray -> Diagnose window";
             MessageBox.Show(text, "TransWin", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
 
