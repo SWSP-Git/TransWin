@@ -4,6 +4,9 @@ TransWin · 窗口半透明小工具  v1.8  （中文 / English，英文部分�
 作用：把任意窗口整体调成半透明，直接透出壁纸（不模糊，类似程序卡死时那种"幽灵窗口"观感）。
 单文件 exe，无需安装、不需要下载 .NET、不需要管理员权限。
 
+两个语言版本，平行发布：中文版（TransWin-vX.Y.Z-zh.zip）与英文版（TransWin-vX.Y.Z-en.zip）
+版本号相同、功能完全一致，只有界面语言不同，按需下载其中一个即可。
+
 快速开始（换电脑只需三步）
 --------------------------------
 1. 把 TransWin.exe 拷到目标电脑任意目录（放桌面、U 盘、D 盘都行，不需要安装）。
@@ -209,6 +212,9 @@ TransWin — a tiny tool that makes any window uniformly translucent
 (whole-window alpha, no blur — the same look as a hung "ghost" window).
 
 Single exe. No installation, no .NET download, no administrator rights.
+
+Two language editions, released in parallel: Chinese (TransWin-vX.Y.Z-zh.zip) and English (TransWin-vX.Y.Z-en.zip).
+Same version number, identical features — only the interface language differs. Download whichever you need.
 
 Quick start (three steps on a new machine)
 --------------------------------

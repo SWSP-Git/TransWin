@@ -13,6 +13,21 @@ using Microsoft.Win32;
 
 namespace TransWin
 {
+    /// 界面语言：同一份源码，编译时加 /define:EN 得到英文版，否则是中文版。
+    /// 两个版本共用同一版本号、功能完全一致，平行发布。
+    internal static class Loc
+    {
+#if EN
+        public const bool En = true;
+#else
+        public const bool En = false;
+#endif
+        public static string T(string zh, string en)
+        {
+            return En ? en : zh;
+        }
+    }
+
     internal static class Nat
     {
         public const int GWL_EXSTYLE = -20;
@@ -303,18 +318,19 @@ namespace TransWin
         public static string Run(IntPtr h)
         {
             if (!Nat.IsWindow(h))
-                return "没有取到窗口句柄。";
+                return Loc.T("没有取到窗口句柄。", "No window handle.");
 
             StringBuilder sb = new StringBuilder();
             int ex = Nat.GetWindowLong(h, Nat.GWL_EXSTYLE);
             int cloaked = 0;
             try { Nat.DwmGetWindowAttributeInt(h, Nat.DWMWA_CLOAKED, out cloaked, 4); } catch { }
 
-            sb.AppendLine("窗口：" + SafeTitle(h));
-            sb.AppendLine("类名：" + SafeClass(h));
-            sb.AppendLine("扩展样式：0x" + ex.ToString("x8") + "  " + FlagsText(ex));
+            sb.AppendLine(Loc.T("窗口：", "Window: ") + SafeTitle(h));
+            sb.AppendLine(Loc.T("类名：", "Class: ") + SafeClass(h));
+            sb.AppendLine(Loc.T("扩展样式：", "Extended style: ") + "0x" + ex.ToString("x8") + "  " + FlagsText(ex));
             if (cloaked != 0)
-                sb.AppendLine("状态：DWM 已 cloaked（其他虚拟桌面隐藏中），可能测不出来");
+                sb.AppendLine(Loc.T("状态：DWM 已 cloaked（其他虚拟桌面隐藏中），可能测不出来",
+                    "Status: cloaked by DWM (hidden on another virtual desktop); may not be measurable"));
 
             // 1) 能否挂上分层样式
             if ((ex & Nat.WS_EX_LAYERED) == 0)
@@ -324,10 +340,12 @@ namespace TransWin
                 if (prev == 0 && err != 0)
                 {
                     Nat.SetWindowLong(h, Nat.GWL_EXSTYLE, ex);
-                    sb.AppendLine("挂 WS_EX_LAYERED：失败，错误码 " + err +
-                        (err == 5 ? "（拒绝访问：目标程序完整性更高，通常是管理员权限程序）" : ""));
+                    sb.AppendLine(Loc.T("挂 WS_EX_LAYERED：失败，错误码 ", "Adding WS_EX_LAYERED failed, error ") + err +
+                        (err == 5 ? Loc.T("（拒绝访问：目标程序完整性更高，通常是管理员权限程序）",
+                                          " (access denied: the target runs at higher integrity, usually elevated)") : ""));
                     sb.AppendLine();
-                    sb.AppendLine("结论：改不了这个窗口，需要以管理员身份运行本工具。");
+                    sb.AppendLine(Loc.T("结论：改不了这个窗口，需要以管理员身份运行本工具。",
+                        "Conclusion: cannot change this window; run TransWin as administrator."));
                     return sb.ToString();
                 }
             }
@@ -335,10 +353,11 @@ namespace TransWin
             Nat.RECT frame;
             if (!Nat.TryGetFrameBounds(h, out frame))
             {
-                sb.AppendLine("取窗口矩形失败。");
+                sb.AppendLine(Loc.T("取窗口矩形失败。", "Failed to get the window rectangle."));
                 return sb.ToString();
             }
-            sb.AppendLine("标题栏判定带：" + Program.BandForDiag(h, frame) + " 物理像素（DPI " + Nat.DpiOf(h) + "）");
+            sb.AppendLine(Loc.T("标题栏判定带：", "Caption band: ") + Program.BandForDiag(h, frame) +
+                Loc.T(" 物理像素（DPI ", " physical px (DPI ") + Nat.DpiOf(h) + ")");
 
             // 截图必须拍到真实画面，目标不在前台就先提上来
             if (Nat.GetForegroundWindow() != h)
@@ -353,7 +372,7 @@ namespace TransWin
             Bitmap b2 = Grab(frame);
             if (b1 == null || b2 == null)
             {
-                sb.AppendLine("截图失败。");
+                sb.AppendLine(Loc.T("截图失败。", "Screenshot failed."));
                 return sb.ToString();
             }
             double baseDiff = MeanDiff(b1, b2);
@@ -381,16 +400,16 @@ namespace TransWin
             {
                 b2.Dispose();
                 if (b3 != null) b3.Dispose();
-                sb.AppendLine("SetLayeredWindowAttributes：失败，错误码 " + setErr +
-                    (setErr == 5 ? "（拒绝访问）" : ""));
+                sb.AppendLine(Loc.T("SetLayeredWindowAttributes：失败，错误码 ", "SetLayeredWindowAttributes failed, error ") + setErr +
+                    (setErr == 5 ? Loc.T("（拒绝访问）", " (access denied)") : ""));
                 sb.AppendLine();
-                sb.AppendLine("结论：改不了这个窗口。");
+                sb.AppendLine(Loc.T("结论：改不了这个窗口。", "Conclusion: cannot change this window."));
                 return sb.ToString();
             }
             if (b3 == null)
             {
                 b2.Dispose();
-                sb.AppendLine("第二张截图失败。");
+                sb.AppendLine(Loc.T("第二张截图失败。", "Second screenshot failed."));
                 return sb.ToString();
             }
 
@@ -398,18 +417,21 @@ namespace TransWin
             b2.Dispose();
             b3.Dispose();
 
-            sb.AppendLine("基线差异（不改动时的画面抖动）：" + baseDiff.ToString("F2"));
-            sb.AppendLine("效果差异（alpha 降到 24% 后）：" + effect.ToString("F2"));
+            sb.AppendLine(Loc.T("基线差异（不改动时的画面抖动）：", "Baseline difference (jitter without changes): ") + baseDiff.ToString("F2"));
+            sb.AppendLine(Loc.T("效果差异（alpha 降到 24% 后）：", "Effect difference (alpha lowered to 24%): ") + effect.ToString("F2"));
             sb.AppendLine();
             if (effect > baseDiff * 2.0 + 3.0)
             {
-                sb.AppendLine("结论：这个窗口【可以】被调成半透明。");
-                sb.AppendLine("若滚轮仍没反应，就是标题栏判定没命中，告诉我窗口名我来调判定带。");
+                sb.AppendLine(Loc.T("结论：这个窗口【可以】被调成半透明。", "Conclusion: this window CAN be made translucent."));
+                sb.AppendLine(Loc.T("若滚轮仍没反应，就是标题栏判定没命中，请提供窗口类名以便调整判定带。",
+                    "If the wheel still does nothing, the title-bar hit test missed; report the window class to tune the band."));
             }
             else
             {
-                sb.AppendLine("结论：API 返回成功但画面没变，这个窗口【不接受】整窗 alpha。");
-                sb.AppendLine("典型原因：内容由 DirectComposition 直接提交给 DWM，没有重定向位图。");
+                sb.AppendLine(Loc.T("结论：API 返回成功但画面没变，这个窗口【不接受】整窗 alpha。",
+                    "Conclusion: the API succeeded but the picture did not change; this window does NOT accept whole-window alpha."));
+                sb.AppendLine(Loc.T("典型原因：内容由 DirectComposition 直接提交给 DWM，没有重定向位图。",
+                    "Typical cause: content is submitted to DWM via DirectComposition with no redirection bitmap."));
             }
             return sb.ToString();
         }
@@ -453,7 +475,7 @@ namespace TransWin
         {
             int len = Nat.GetWindowTextLength(h);
             if (len <= 0)
-                return "(无标题)";
+                return Loc.T("(无标题)", "(untitled)");
             StringBuilder sb = new StringBuilder(len + 1);
             Nat.GetWindowText(h, sb, sb.Capacity);
             return sb.ToString();
@@ -689,7 +711,8 @@ namespace TransWin
             };
             hookTimer.Start();
 
-            SetStatus("TransWin · " + (cycleKey != null ? cycleKey : "滚轮") + " 调透明度");
+            SetStatus(Loc.T("TransWin · " + (cycleKey != null ? cycleKey : "滚轮") + " 调透明度",
+                            "TransWin · " + (cycleKey != null ? cycleKey : "wheel") + " adjusts opacity"));
 
             Application.Run(new ApplicationContext());
 
@@ -821,8 +844,8 @@ namespace TransWin
             tray.Visible = true;
 
             ContextMenuStrip menu = new ContextMenuStrip();
-            menu.Items.Add("使用说明 / 已生效快捷键  ·  Help / hotkeys", null, delegate { ShowHelp(); });
-            menu.Items.Add("诊断当前窗口  ·  Diagnose window", null, delegate
+            menu.Items.Add(Loc.T("使用说明 / 已生效快捷键", "Help / active hotkeys"), null, delegate { ShowHelp(); });
+            menu.Items.Add(Loc.T("诊断当前窗口（能不能变半透明）", "Diagnose window (can it be translucent?)"), null, delegate
             {
                 IntPtr fg = CurrentTarget();
                 string report;
@@ -832,13 +855,13 @@ namespace TransWin
                 }
                 catch (Exception ex)
                 {
-                    report = "诊断异常 / diagnostics failed：" + ex.Message;
+                    report = Loc.T("诊断异常：", "Diagnostics failed: ") + ex.Message;
                 }
-                MessageBox.Show(report, "TransWin 诊断 / Diagnostics", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show(report, Loc.T("TransWin 诊断", "TransWin diagnostics"), MessageBoxButtons.OK, MessageBoxIcon.Information);
             });
-            menu.Items.Add("记录滚轮日志（30 秒）  ·  Log wheel events (30 s)", null, delegate { StartWheelLog(); });
+            menu.Items.Add(Loc.T("记录滚轮日志（30 秒，排查用）", "Log wheel events (30 s, for troubleshooting)"), null, delegate { StartWheelLog(); });
 
-            ToolStripMenuItem tbMenu = new ToolStripMenuItem("任务栏透明度  ·  Taskbar opacity");
+            ToolStripMenuItem tbMenu = new ToolStripMenuItem(Loc.T("任务栏透明度", "Taskbar opacity"));
             int[] presets = { 100, 90, 80, 70, 60, 50 };
             foreach (int p in presets)
             {
@@ -846,62 +869,70 @@ namespace TransWin
                 tbMenu.DropDownItems.Add(value + "%", null, delegate
                 {
                     int n = SetTaskbarOpacity(value);
-                    SetStatus("TransWin · 任务栏 " + value + "%（影响 " + n + " 个任务栏窗口）");
+                    SetStatus(Loc.T("TransWin · 任务栏 " + value + "%（影响 " + n + " 个任务栏窗口）",
+                                    "TransWin · taskbar " + value + "% (" + n + " taskbar windows)"));
                     LogAction("taskbar preset=" + value + "% applied=" + n);
                 });
             }
             menu.Items.Add(tbMenu);
 
-            autoStartItem = new ToolStripMenuItem("开机自启（登录时运行）  ·  Start with Windows");
+            autoStartItem = new ToolStripMenuItem(Loc.T("开机自启（登录时运行）", "Start with Windows (at logon)"));
             autoStartItem.Click += delegate
             {
                 bool want = !IsAutoStartEnabled();
                 if (SetAutoStart(want))
                 {
                     autoStartItem.Checked = want;
-                    SetStatus("TransWin · 开机自启已" + (want ? "开启" : "关闭"));
+                    SetStatus(Loc.T("TransWin · 开机自启已" + (want ? "开启" : "关闭"),
+                                    "TransWin · auto-start " + (want ? "enabled" : "disabled")));
                     LogAction("autostart -> " + (want ? "on" : "off") + " path=" + Application.ExecutablePath);
                 }
                 else
                 {
-                    MessageBox.Show("写入注册表失败，可能被安全软件拦截：\nFailed to write the registry, possibly blocked by security software:\n" + RunKeyPath,
+                    MessageBox.Show(Loc.T("写入注册表失败，可能被安全软件拦截：\n",
+                                          "Failed to write the registry (possibly blocked by security software):\n") + RunKeyPath,
                         "TransWin", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 }
             };
             menu.Items.Add(autoStartItem);
             menu.Opening += delegate { if (autoStartItem != null) autoStartItem.Checked = IsAutoStartEnabled(); };
 
-            menu.Items.Add("恢复全部窗口不透明  ·  Restore all windows", null, delegate
+            menu.Items.Add(Loc.T("恢复全部窗口不透明", "Restore all windows to opaque"), null, delegate
             {
                 int n = Opacity.ResetAll();
-                SetStatus("TransWin · 已恢复 " + n + " 个窗口 / restored " + n);
+                SetStatus(Loc.T("TransWin · 已恢复 " + n + " 个窗口", "TransWin · restored " + n + " windows"));
             });
             menu.Items.Add(new ToolStripSeparator());
-            menu.Items.Add("退出  ·  Exit", null, delegate { Application.Exit(); });
+            menu.Items.Add(Loc.T("退出", "Exit"), null, delegate { Application.Exit(); });
             tray.ContextMenuStrip = menu;
             tray.DoubleClick += delegate { ShowHelp(); };
         }
 
         static void ShowHelp()
         {
-            string text =
-                "调透明度（键盘，最稳） / Keyboard (most reliable)\n" +
-                "  更透明 more transparent   " + (downKey != null ? downKey : "(unbound)") + "\n" +
-                "  更清晰 more opaque        " + (upKey != null ? upKey : "(unbound)") + "\n" +
-                "  恢复100% restore 100%     " + (resetKey != null ? resetKey : "(unbound)") + "\n" +
-                "  循环档位 cycle presets    " + (cycleKey != null ? cycleKey : "(unbound)") + "\n\n" +
-                "鼠标滚轮 / Mouse wheel\n" +
+            string zh =
+                "调透明度（键盘，最稳）：\n" +
+                "  更透明   " + (downKey != null ? downKey : "（未绑定）") + "\n" +
+                "  更清晰   " + (upKey != null ? upKey : "（未绑定）") + "\n" +
+                "  恢复100% " + (resetKey != null ? resetKey : "（未绑定）") + "\n" +
+                "  循环档位 " + (cycleKey != null ? cycleKey : "（未绑定）") + "\n\n" +
+                "鼠标滚轮：\n" +
                 "  光标停在窗口标题栏上滚：上滚更清晰、下滚更透明，最透明到 90%。\n" +
-                "  Hover a title bar and scroll: up = clearer, down = more transparent (max 90% transparent).\n" +
-                "  任务栏上直接滚也可调；任意位置可用 Alt+滚轮 / Ctrl+Alt+滚轮。\n" +
-                "  Wheel over the taskbar adjusts it too; Alt+wheel or Ctrl+Alt+wheel anywhere in a window.\n\n" +
-                "注意 / Note\n" +
-                "  Alt+↑ / Alt+↓ 被全局占用后，资源管理器的「上一级」快捷键会失效。\n" +
-                "  Once Alt+Up / Alt+Down are registered globally, Explorer's \"go up one folder\" shortcut stops working.\n" +
-                "调不动时 / If nothing happens\n" +
-                "  右键托盘 -> 记录滚轮日志（30 秒） / Right-click tray -> Log wheel events (30 s)\n" +
-                "  右键托盘 -> 诊断当前窗口 / Right-click tray -> Diagnose window";
-            MessageBox.Show(text, "TransWin", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                "  任务栏上直接滚也可调；任意位置可用 Alt+滚轮 / Ctrl+Alt+滚轮。\n\n" +
+                "注意：Alt+↑ / Alt+↓ 被全局占用后，资源管理器的「上一级」快捷键会失效。\n" +
+                "调不动时：右键托盘 -> 记录滚轮日志（30 秒）/ 诊断当前窗口。";
+            string en =
+                "Adjust opacity (keyboard, most reliable):\n" +
+                "  more transparent   " + (downKey != null ? downKey : "(unbound)") + "\n" +
+                "  more opaque        " + (upKey != null ? upKey : "(unbound)") + "\n" +
+                "  restore 100%       " + (resetKey != null ? resetKey : "(unbound)") + "\n" +
+                "  cycle presets      " + (cycleKey != null ? cycleKey : "(unbound)") + "\n\n" +
+                "Mouse wheel:\n" +
+                "  Hover a window title bar and scroll: up = clearer, down = more transparent (max 90% transparent).\n" +
+                "  Wheel over the taskbar adjusts it too; Alt+wheel or Ctrl+Alt+wheel works anywhere in a window.\n\n" +
+                "Note: once Alt+Up / Alt+Down are registered globally, Explorer's \"go up one folder\" shortcut stops working.\n" +
+                "If nothing happens: right-click tray -> Log wheel events (30 s) / Diagnose window.";
+            MessageBox.Show(Loc.T(zh, en), "TransWin", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
 
         // ---------- 开机自启（HKCU\...\Run，只影响当前用户，不需要管理员） ----------
@@ -1007,7 +1038,7 @@ namespace TransWin
             {
                 LogAction("hotkey id=" + id + " -> shell/desktop skipped tgt=0x" + h.ToInt64().ToString("x") +
                     "(" + ClassOf(h) + ")");
-                SetStatus("TransWin · 桌面/任务栏不参与调透明");
+                SetStatus(Loc.T("TransWin · 桌面/任务栏不参与调透明", "TransWin · desktop/taskbar are not adjustable"));
                 return;
             }
 
@@ -1015,20 +1046,20 @@ namespace TransWin
             {
                 bool ok;
                 byte a = Opacity.Cycle(h, out ok);
-                SetStatus(ok ? Describe(h, a) : "TransWin · 该窗口拒绝修改（可能需要管理员权限）");
+                SetStatus(ok ? Describe(h, a) : Loc.T("TransWin · 该窗口拒绝修改（可能需要管理员权限）", "TransWin · this window refused the change (may need admin rights)"));
                 LogAction(HotkeyLine(id, h, ok, a));
             }
             else if (id == HK_RESET)
             {
                 bool ok = Opacity.Apply(h, 255);
-                SetStatus(ok ? Describe(h, 255) : "TransWin · 该窗口拒绝修改");
+                SetStatus(ok ? Describe(h, 255) : Loc.T("TransWin · 该窗口拒绝修改", "TransWin · this window refused the change"));
                 LogAction(HotkeyLine(id, h, ok, 255));
             }
             else if (id == HK_UP || id == HK_DOWN)
             {
                 bool ok;
                 byte a = Opacity.Step(h, id == HK_UP ? Opacity.WheelStep : -Opacity.WheelStep, out ok);
-                SetStatus(ok ? Describe(h, a) : "TransWin · 该窗口拒绝修改（可能需要管理员权限）");
+                SetStatus(ok ? Describe(h, a) : Loc.T("TransWin · 该窗口拒绝修改（可能需要管理员权限）", "TransWin · this window refused the change (may need admin rights)"));
                 LogAction(HotkeyLine(id, h, ok, a));
             }
         }
@@ -1156,7 +1187,7 @@ namespace TransWin
                         if (IsTaskbar(target) && ok)
                             NoteTaskbarFromAlpha(a);
                         result = "steps=" + steps + " ok=" + ok + " set=" + a + " readback=" + Opacity.GetAlpha(target);
-                        SetStatus(ok ? Describe(target, a) : "TransWin · 该窗口拒绝修改（可能需要管理员权限）");
+                        SetStatus(ok ? Describe(target, a) : Loc.T("TransWin · 该窗口拒绝修改（可能需要管理员权限）", "TransWin · this window refused the change (may need admin rights)"));
                     }
                     else
                     {
@@ -1466,7 +1497,7 @@ namespace TransWin
                 wheelLogUntil = DateTime.Now.AddSeconds(30);
                 wheelSeen = 0;
             }
-            SetStatus("TransWin · 正在记录滚轮，30 秒");
+            SetStatus(Loc.T("TransWin · 正在记录滚轮，30 秒", "TransWin · logging wheel events for 30 s"));
             logTimer = new Timer();
             logTimer.Interval = 30000;
             logTimer.Tick += delegate
@@ -1480,14 +1511,18 @@ namespace TransWin
                 {
                     wheelLogUntil = DateTime.MinValue;
                     seen = wheelSeen;
-                    dump = wheelLog.Length == 0 ? "(30 秒内没有收到任何滚轮事件)" : wheelLog.ToString();
+                    dump = wheelLog.Length == 0
+                        ? Loc.T("(30 秒内没有收到任何滚轮事件)", "(no wheel events received in 30 s)")
+                        : wheelLog.ToString();
                 }
                 if (dump.Length > 3500)
-                    dump = dump.Substring(0, 3500) + "\r\n…（后面还有，已截断）";
-                string head = "收到滚轮事件 " + seen + " 次。\r\n\r\n" + dump +
-                    "\r\n\r\ntitle = 判定为命中标题栏； pass = 未处理（看 why 一列：band=判定带高度，" +
-                    "out-of-x=横向出界，button-held=正按着鼠标键，no-target=没找到窗口）";
-                MessageBox.Show(head, "TransWin 滚轮日志", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    dump = dump.Substring(0, 3500) + Loc.T("\r\n…（后面还有，已截断）", "\r\n... (more, truncated)");
+                string head = Loc.T("收到滚轮事件 " + seen + " 次。\r\n\r\n", seen + " wheel events received.\r\n\r\n") + dump +
+                    Loc.T("\r\n\r\ntitle = 判定为命中标题栏； pass = 未处理（看 why 一列：band=判定带高度，" +
+                          "out-of-x=横向出界，button-held=正按着鼠标键，no-target=没找到窗口）",
+                          "\r\n\r\ntitle = hit the title bar; pass = not handled (see the why column: band = caption band height, " +
+                          "out-of-x = outside horizontally, button-held = a mouse button is held, no-target = no window found)");
+                MessageBox.Show(head, Loc.T("TransWin 滚轮日志", "TransWin wheel log"), MessageBoxButtons.OK, MessageBoxIcon.Information);
             };
             logTimer.Start();
         }

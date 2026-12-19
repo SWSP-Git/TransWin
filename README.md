@@ -28,6 +28,9 @@
 2. 双击 `TransWin.exe`（不弹窗口，托盘里多一个蓝色小图标）
 3. 点一下要调的窗口，按 `Alt+↓` 试试；或者把鼠标放到标题栏上滚轮
 
+**两个语言版本，平行发布**：每个 Release 同时提供 `TransWin-vX.Y.Z-zh.zip`（中文界面）和 `TransWin-vX.Y.Z-en.zip`（英文界面）。
+两者版本号完全相同、功能完全一致，只是界面语言不同，按需下载其中一个即可。
+
 详细说明见 [使用说明.txt](使用说明.txt)（中英双语）。
 
 ## 用法
@@ -102,7 +105,8 @@ TransWin.exe --autostart on      开启开机自启（off / status）
 powershell -ExecutionPolicy Bypass -File build.ps1
 ```
 
-产物在 `dist\`：`TransWin.exe`（内嵌图标和版本信息）、`WndDiag.exe`（窗口诊断工具）、`使用说明.txt`。
+产物在 `dist\`（中文版）和 `dist-en\`（英文版）：`TransWin.exe`（内嵌图标和版本信息）、`WndDiag.exe`（窗口诊断工具）、`使用说明.txt`。
+只构建其中一个：`build.ps1 -Lang zh` 或 `build.ps1 -Lang en`。英文版就是同一份源码加 `/define:EN` 编译出来的。
 
 也可以手动编译：
 
@@ -121,9 +125,11 @@ AssemblyInfo.cs    版本信息
 TransWin.ico       图标（多尺寸，7 帧）
 IcoGen.cs          图标生成器（纯代码绘制）
 WndDiag.cs         窗口诊断工具源码
-build.ps1          一键构建
+build.ps1          一键构建（默认同时产出中文版与英文版）
 使用说明.txt        完整使用文档（中英双语）
 ```
+
+界面文字都在 `TransWin.cs` 里的 `Loc.T(中文, English)` 中，`/define:EN` 时取英文。
 
 ## 测试环境
 
@@ -158,6 +164,8 @@ Single exe, no runtime to install, no admin rights needed, **Windows 10 1809+ / 
 1. Download the latest `TransWin-v*.zip` from [Releases](https://github.com/SWSP-Git/TransWin/releases) and extract it
 2. Double-click `TransWin.exe` (no window appears; a small blue icon shows up in the tray)
 3. Click the window you want to adjust and press `Alt+↓`, or hover its title bar and scroll
+
+**Two language editions, released in parallel**: every release ships both `TransWin-vX.Y.Z-zh.zip` (Chinese UI) and `TransWin-vX.Y.Z-en.zip` (English UI). Same version number, identical features — only the interface language differs. Download whichever one you need.
 
 Full manual: [使用说明.txt](使用说明.txt) (Chinese + English).
 
@@ -232,7 +240,8 @@ Only needs `csc.exe` from .NET Framework 4.8 (ships with Windows, nothing to ins
 powershell -ExecutionPolicy Bypass -File build.ps1
 ```
 
-Output goes to `dist\`: `TransWin.exe` (icon + version info embedded), `WndDiag.exe` (window diagnostics), `使用说明.txt`.
+Output goes to `dist\` (Chinese edition) and `dist-en\` (English edition): `TransWin.exe` (icon + version info embedded), `WndDiag.exe` (window diagnostics), `使用说明.txt`.
+Build only one: `build.ps1 -Lang zh` or `build.ps1 -Lang en`. The English edition is the same source compiled with `/define:EN`.
 
 Manual build:
 
@@ -251,9 +260,11 @@ AssemblyInfo.cs    version info
 TransWin.ico       icon (7 sizes)
 IcoGen.cs          icon generator (drawn in code)
 WndDiag.cs         window diagnostics tool source
-build.ps1          one-command build
+build.ps1          one-command build (produces both Chinese and English editions by default)
 使用说明.txt        full manual (Chinese + English)
 ```
+
+All UI text lives in `Loc.T(Chinese, English)` inside `TransWin.cs`; compiling with `/define:EN` picks the English strings.
 
 ### Tested on
 

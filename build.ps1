@@ -1,12 +1,16 @@
 ﻿#requires -Version 5.1
 <#
-    一键构建 TransWin
+    一键构建 TransWin（中文版 + 英文版，同一版本号，平行发布）
     用法: powershell -ExecutionPolicy Bypass -File build.ps1
-    产物: dist\TransWin.exe  dist\WndDiag.exe  dist\使用说明.txt
+          powershell -ExecutionPolicy Bypass -File build.ps1 -Lang zh   # 只构建中文版
+          powershell -ExecutionPolicy Bypass -File build.ps1 -Lang en   # 只构建英文版
+    产物: dist\TransWin.exe      中文版
+          dist-en\TransWin.exe   英文版（编译时 /define:EN）
     依赖: .NET Framework 4.8 自带的 csc.exe（Windows 10/11 自带，无需安装）
 #>
 param(
-    [string]$OutDir = (Join-Path $PSScriptRoot 'dist')
+    [ValidateSet('both', 'zh', 'en')]
+    [string]$Lang = 'both'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -26,8 +30,6 @@ function Find-Csc {
 $csc = Find-Csc
 Write-Host "使用编译器: $csc"
 
-New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
-
 # 1) 图标：缺失时用 IcoGen 生成
 $ico = Join-Path $root 'TransWin.ico'
 if (-not (Test-Path $ico)) {
@@ -43,25 +45,37 @@ if (-not (Test-Path $ico)) {
     }
 }
 
-# 2) 主程序
-Write-Host '构建 TransWin.exe ...'
-& $csc /nologo /codepage:65001 /target:winexe /platform:anycpu /optimize+ /warn:4 `
-    ("/out:" + (Join-Path $OutDir 'TransWin.exe')) `
-    ("/win32icon:" + $ico) `
-    /r:System.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll `
-    (Join-Path $root 'TransWin.cs') (Join-Path $root 'AssemblyInfo.cs')
-if ($LASTEXITCODE -ne 0) { throw 'TransWin 编译失败' }
+function Build-Edition {
+    param([string]$OutDir, [switch]$English)
 
-# 3) 诊断工具
-Write-Host '构建 WndDiag.exe ...'
-& $csc /nologo /codepage:65001 /target:exe /platform:anycpu /optimize+ `
-    ("/out:" + (Join-Path $OutDir 'WndDiag.exe')) `
-    /r:System.dll /r:System.Drawing.dll `
-    (Join-Path $root 'WndDiag.cs')
-if ($LASTEXITCODE -ne 0) { throw 'WndDiag 编译失败' }
+    New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
 
-# 4) 文档
-Copy-Item (Join-Path $root '使用说明.txt') (Join-Path $OutDir '使用说明.txt') -Force
+    Write-Host ("构建 {0} ..." -f (Join-Path $OutDir 'TransWin.exe'))
+    $defs = @()
+    if ($English) { $defs = @('/define:EN') }
+    & $csc /nologo /codepage:65001 /target:winexe /platform:anycpu /optimize+ /warn:4 @defs `
+        ("/out:" + (Join-Path $OutDir 'TransWin.exe')) `
+        ("/win32icon:" + $ico) `
+        /r:System.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll `
+        (Join-Path $root 'TransWin.cs') (Join-Path $root 'AssemblyInfo.cs')
+    if ($LASTEXITCODE -ne 0) { throw 'TransWin 编译失败' }
 
-$exe = Join-Path $OutDir 'TransWin.exe'
-Write-Host ("完成: {0}  ({1} 字节, 版本 {2})" -f $exe, (Get-Item $exe).Length, (Get-Item $exe).VersionInfo.FileVersion)
+    Write-Host ("构建 {0} ..." -f (Join-Path $OutDir 'WndDiag.exe'))
+    & $csc /nologo /codepage:65001 /target:exe /platform:anycpu /optimize+ `
+        ("/out:" + (Join-Path $OutDir 'WndDiag.exe')) `
+        /r:System.dll /r:System.Drawing.dll `
+        (Join-Path $root 'WndDiag.cs')
+    if ($LASTEXITCODE -ne 0) { throw 'WndDiag 编译失败' }
+
+    Copy-Item (Join-Path $root '使用说明.txt') (Join-Path $OutDir '使用说明.txt') -Force
+
+    $exe = Join-Path $OutDir 'TransWin.exe'
+    Write-Host ("  完成: {0}  ({1} 字节, 版本 {2})" -f $exe, (Get-Item $exe).Length, (Get-Item $exe).VersionInfo.FileVersion)
+}
+
+if ($Lang -eq 'both' -or $Lang -eq 'zh') {
+    Build-Edition -OutDir (Join-Path $root 'dist')
+}
+if ($Lang -eq 'both' -or $Lang -eq 'en') {
+    Build-Edition -OutDir (Join-Path $root 'dist-en') -English
+}
