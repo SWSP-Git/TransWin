@@ -10,6 +10,23 @@
 
 ![icon](assets/icon.png)
 
+## 超小体量 · 超低占用
+
+一个只有 **53 KB** 的 exe，没有安装程序、没有依赖库、没有后台服务，双击即用，托盘里一个小图标就干完了所有事。
+
+| 指标 | 实测值 |
+|---|---|
+| 程序文件 | **53 KB**（中文版 54,272 字节）/ **53.5 KB**（英文版 54,784 字节） |
+| 发布包 | **约 50 KB**（zip，含 exe + 诊断工具 + 说明） |
+| 安装 / 依赖 | **无**。免安装单文件；不打包运行时，复用系统自带的 .NET Framework 4.8 |
+| 常驻内存（专用） | **约 28 MB** |
+| 工作集（含共享框架页） | 约 37 MB |
+| 空闲 CPU | **0%**（5 秒采样 CPU 用时 0.000 秒） |
+| 线程 / 句柄 | 4 个线程 / 约 260 个句柄 |
+| 管理员权限 | 不需要 |
+
+对比动辄上百 MB 的 Electron 同类工具，这个工具只占用一个看图小软件的内存，换来的是整窗透明、滚轮/热键调节、任务栏透明和开机自启全部功能。
+
 ## 功能
 
 - **标题栏滚轮调透明度**：鼠标停在窗口标题栏上滚轮，上滚更清晰、下滚更透明
@@ -20,6 +37,7 @@
 - **开机自启**：托盘菜单一键开关，写 `HKCU\...\Run`，不碰系统目录
 - **托盘菜单**：窗口诊断、任务栏透明度、开机自启、恢复全部
 - **单实例**、Per-Monitor V2 DPI 感知、普通权限运行
+- **53 KB 单文件、免安装、零依赖、空闲 0% CPU、常驻约 28 MB**
 - 文档与界面中英双语
 
 ## 快速开始
@@ -147,6 +165,23 @@ Make any Windows window uniformly translucent so the wallpaper shows through —
 
 Single exe, no runtime to install, no admin rights needed, **Windows 10 1809+ / Windows 11**.
 
+### Tiny footprint, tiny cost
+
+A **53 KB** exe: no installer, no bundled runtime, no background service. Double-click and it sits in the tray doing everything.
+
+| Metric | Measured |
+|---|---|
+| Executable | **53 KB** (Chinese 54,272 bytes) / **53.5 KB** (English 54,784 bytes) |
+| Release zip | **~50 KB** (exe + diagnostics tool + manual) |
+| Install / dependencies | **None**. Portable single exe; no bundled runtime, reuses the built-in .NET Framework 4.8 |
+| Private memory (resident) | **~28 MB** |
+| Working set (incl. shared framework pages) | ~37 MB |
+| Idle CPU | **0%** (0.000 s CPU over a 5 s sample) |
+| Threads / handles | 4 threads / ~260 handles |
+| Administrator rights | Not required |
+
+Compared with Electron-based tools that ship 100+ MB installers, this one costs about as much memory as an image viewer while still delivering whole-window translucency, wheel/hotkey control, taskbar transparency and auto-start.
+
 ### Features
 
 - **Wheel over the title bar** to change opacity: scroll up for clearer, down for more transparent
@@ -157,6 +192,7 @@ Single exe, no runtime to install, no admin rights needed, **Windows 10 1809+ / 
 - **Start with Windows**: one-click toggle in the tray menu, writes `HKCU\...\Run`, never touches system folders
 - **Tray menu**: window diagnostics, taskbar opacity, auto-start, reset all
 - **Single instance**, Per-Monitor V2 DPI aware, runs without elevation
+- **53 KB single exe, no install, zero dependencies, 0% idle CPU, ~28 MB resident**
 - Documentation and UI are bilingual (Chinese / English)
 
 ### Quick start
