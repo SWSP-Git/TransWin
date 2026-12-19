@@ -10,6 +10,17 @@ using System.Text;
 
 namespace WndDiag
 {
+    /// 界面语言：/define:EN 编译为英文版，否则中文版
+    internal static class L
+    {
+#if EN
+        public const bool En = true;
+#else
+        public const bool En = false;
+#endif
+        public static string T(string zh, string en) { return En ? en : zh; }
+    }
+
     internal static class Nat
     {
         public const int GWL_EXSTYLE = -20;
@@ -162,7 +173,8 @@ namespace WndDiag
             }
 
             List<WinInfo> list = Collect();
-            Console.WriteLine("hwnd        exstyle    flags                 apiset             进程            类名 / 标题");
+            Console.WriteLine(L.T("hwnd        exstyle    flags                 apiset             进程            类名 / 标题",
+                                   "hwnd        exstyle    flags                 apiset             process        class / title"));
             Console.WriteLine(new string('-', 150));
             foreach (WinInfo w in list)
             {
@@ -172,8 +184,10 @@ namespace WndDiag
                     Trunc(w.Exe, 15), Trunc(w.Cls, 30), Trunc(w.Title, 46));
             }
             Console.WriteLine();
-            Console.WriteLine("apiset 说明：OK=设置成功且能读回；DENIED=拒绝访问(UIPI，目标进程完整性更高，需管理员)；");
-            Console.WriteLine("            FAIL=其他失败；LAYERED=本来就分层。NOREDIR 的窗口即使返回 OK 也可能没有视觉效果。");
+            Console.WriteLine(L.T("apiset 说明：OK=设置成功且能读回；DENIED=拒绝访问(UIPI，目标进程完整性更高，需管理员)；",
+                                   "apiset legend: OK=set and read back; DENIED=access denied (UIPI, target runs at higher integrity, needs admin);"));
+            Console.WriteLine(L.T("            FAIL=其他失败；LAYERED=本来就分层。NOREDIR 的窗口即使返回 OK 也可能没有视觉效果。",
+                                   "               FAIL=other failure; LAYERED=already layered. Windows with NOREDIR may report OK without any visual effect."));
             return 0;
         }
 
@@ -267,7 +281,7 @@ namespace WndDiag
             Nat.RECT r;
             if (!Nat.TryFrame(h, out r))
             {
-                Console.WriteLine("取窗口矩形失败");
+                Console.WriteLine(L.T("取窗口矩形失败", "Failed to get the window rectangle"));
                 return 1;
             }
             Console.WriteLine("frame=({0},{1})-({2},{3})", r.Left, r.Top, r.Right, r.Bottom);
@@ -316,10 +330,11 @@ namespace WndDiag
             after.Dispose();
 
             Console.WriteLine("SetLayeredWindowAttributes(alpha=60) -> {0}{1}", ok ? "OK" : "FAIL", ok ? "" : (" err=" + err));
-            Console.WriteLine("基线差异(未改动) = {0:F2}   效果差异(设透明后) = {1:F2}", baseDiff, diff);
+            Console.WriteLine(L.T("基线差异(未改动) = {0:F2}   效果差异(设透明后) = {1:F2}",
+                                   "baseline diff (untouched) = {0:F2}   effect diff (after alpha) = {1:F2}"), baseDiff, diff);
             Console.WriteLine(diff > baseDiff * 2.0 + 3.0
-                ? "结论：这条路径对该窗口【有效】。"
-                : "结论：API 成功但画面没变 —— 该窗口不吃 WS_EX_LAYERED 透明度。");
+                ? L.T("结论：这条路径对该窗口【有效】。", "Conclusion: this path WORKS on this window.")
+                : L.T("结论：API 成功但画面没变 —— 该窗口不吃 WS_EX_LAYERED 透明度。", "Conclusion: API succeeded but the picture did not change - this window ignores WS_EX_LAYERED alpha."));
             return 0;
         }
 
@@ -354,8 +369,10 @@ namespace WndDiag
             after.Dispose();
 
             Console.WriteLine("accent state={0} -> {1}{2}", state, ok ? "OK" : "FAIL", ok ? "" : (" err=" + err));
-            Console.WriteLine("画面平均差异 = {0:F2} / 255", diff);
-            Console.WriteLine(diff > 6.0 ? "结论：accent 对该窗口【有可见效果】。" : "结论：accent 该状态下画面无明显变化。");
+            Console.WriteLine(L.T("画面平均差异 = {0:F2} / 255", "average picture diff = {0:F2} / 255"), diff);
+            Console.WriteLine(diff > 6.0
+                ? L.T("结论：accent 对该窗口【有可见效果】。", "Conclusion: accent has a VISIBLE effect on this window.")
+                : L.T("结论：accent 该状态下画面无明显变化。", "Conclusion: accent shows no clear change in this state."));
             return 0;
         }
 

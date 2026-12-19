@@ -61,7 +61,7 @@ function Build-Edition {
     if ($LASTEXITCODE -ne 0) { throw 'TransWin 编译失败' }
 
     Write-Host ("构建 {0} ..." -f (Join-Path $OutDir 'WndDiag.exe'))
-    & $csc /nologo /codepage:65001 /target:exe /platform:anycpu /optimize+ `
+    & $csc /nologo /codepage:65001 /target:exe /platform:anycpu /optimize+ @defs `
         ("/out:" + (Join-Path $OutDir 'WndDiag.exe')) `
         /r:System.dll /r:System.Drawing.dll `
         (Join-Path $root 'WndDiag.cs')
