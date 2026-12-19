@@ -21,7 +21,7 @@
 
 ## 快速开始
 
-1. 到 [Releases](../../releases) 下载最新的 `TransWin-v*.zip`，解压
+1. 到 [Releases](https://github.com/SWSP-Git/TransWin/releases) 下载最新的 `TransWin-v*.zip`，解压
 2. 双击 `TransWin.exe`（不弹窗口，托盘里多一个蓝色小图标）
 3. 点一下要调的窗口，按 `Alt+↓` 试试；或者把鼠标放到标题栏上滚轮
 
