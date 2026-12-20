@@ -12,11 +12,11 @@
 
 ## 超小体量 · 超低占用
 
-一个只有 **53 KB** 的 exe，没有安装程序、没有依赖库、没有后台服务，双击即用，托盘里一个小图标就干完了所有事。
+一个只有 **约 54 KB** 的 exe，没有安装程序、没有依赖库、没有后台服务，双击即用，托盘里一个小图标就干完了所有事。
 
 | 指标 | 实测值 |
 |---|---|
-| 程序文件 | **53 KB**（中文版 54,272 字节）/ **53.5 KB**（英文版 54,784 字节） |
+| 程序文件 | **53.5 KB**（中文版 54,784 字节）/ **54 KB**（英文版 55,296 字节） |
 | 发布包 | **约 50 KB**（zip，含 exe + 诊断工具 + 说明） |
 | 安装 / 依赖 | **无**。免安装单文件；不打包运行时，复用系统自带的 .NET Framework 4.8 |
 | 常驻内存（专用） | **约 28 MB** |
@@ -33,11 +33,11 @@
 - **自绘标题栏也认**：QQ、Docker、Chrome/Electron 这类把标题栏画在客户区里的程序同样能调
 - **触控板适配**：一次滑动产生的几十个小 `delta` 事件会累计成一格，不会一划冲到极限
 - **键盘快捷键**：`Alt+↑` / `Alt+↓` 调透明度，`Ctrl+Alt+Shift+R` 恢复 100%，`Ctrl+Alt+Shift+T` 循环档位
-- **任务栏透明**：任务栏（含副屏）也能调，滚轮 / 托盘菜单 / 命令行三选一，Explorer 重画后自动补回
+- **任务栏透明**：托盘菜单一键开/关 Windows 自带的「透明效果」，背景半透、图标和文字始终保持不透明
 - **开机自启**：托盘菜单一键开关，写 `HKCU\...\Run`，不碰系统目录
-- **托盘菜单**：窗口诊断、任务栏透明度、开机自启、恢复全部
+- **托盘菜单**：窗口诊断、任务栏透明（系统透明效果）、开机自启、恢复全部
 - **单实例**、Per-Monitor V2 DPI 感知、普通权限运行
-- **53 KB 单文件、免安装、零依赖、空闲 0% CPU、常驻约 28 MB**
+- **约 54 KB 单文件、免安装、零依赖、空闲 0% CPU、常驻约 28 MB**
 - 文档与界面中英双语
 
 ## 快速开始
@@ -58,7 +58,7 @@
 | 操作 | 效果 |
 |---|---|
 | 光标停在**标题栏**上滚轮 | 上滚更清晰，下滚更透明 |
-| 光标停在**任务栏**上滚轮 | 调整任务栏不透明度 |
+| 光标停在**任务栏**上滚轮 | 不处理；任务栏透明请用托盘菜单的开关 |
 
 窗口正文里滚动不受影响；按住鼠标左/右键时不拦截，避免干扰拖拽和框选。
 
@@ -79,7 +79,7 @@
 ### 托盘菜单
 
 - **诊断当前窗口**：给出这个窗口能不能变半透明的结论和原因
-- **任务栏透明度**：100% / 90% / 80% / 70% / 60% / 50%
+- **任务栏透明（系统透明效果）**：勾选即开/关 Windows 的透明效果，图标保持不透明
 - **开机自启（登录 Windows 时运行）**：勾选即开启
 - **恢复全部窗口不透明**
 
@@ -88,11 +88,11 @@
 ```
 TransWin.exe 0x00123456 180      设置指定窗口不透明度（0-255）后退出
 TransWin.exe --diag 0x00123456   诊断窗口
-TransWin.exe --taskbar 70        任务栏设成 70% 不透明
+TransWin.exe --taskbar on|off|status  任务栏透明（系统透明效果）开 / 关 / 查询
 TransWin.exe --autostart on      开启开机自启（off / status）
 ```
 
-`--autostart status` 退出码：0 = 已开启，3 = 未开启。
+`--taskbar status` / `--autostart status` 退出码：0 = 已开启，3 = 未开启。
 
 ## 工作原理
 
@@ -106,13 +106,14 @@ TransWin.exe --autostart on      开启开机自启（off / status）
   最终判定带封顶 56 逻辑像素；全屏窗口不放宽。
 - **触控板**：触控板一次滑动会产生几十个 `delta` 为 2~30 的小事件（真实滚轮一格是 120），所以累计满 120 才走一步。
 - **坐标**：进程是 Per-Monitor V2 DPI 感知的，否则低层鼠标钩子给的物理像素会被 `WindowFromPoint` 按虚拟坐标解释，导致落错窗口。
-- **任务栏**：`Shell_TrayWnd` / `Shell_SecondaryTrayWnd` 有重定向位图，可以直接用同一条 alpha 路径；Explorer 重画清掉分层样式后由定时器自动补回。
+- **任务栏**：Win11 22H2+ 的任务栏由 XAML 绘制，背景和图标在同一合成层——整窗 alpha 会把图标一起变淡，`SetWindowCompositionAttribute` 的 accent policy 和 `DWMWA_SYSTEMBACKDROP_TYPE` 在 XAML 任务栏上都被忽略，不注入 explorer 就改不了背景。所以 TransWin 只开关系统的「透明效果」（`EnableTransparency`，背景半透、图标不透明），不再给任务栏加分层 alpha；旧版留下的 `WS_EX_LAYERED` 启动时自动清掉。
 
 ## 已知限制
 
 - 部分 UWP / `WS_EX_NOREDIRECTIONBITMAP` 窗口可能不吃 alpha（比如某些 Windows 终端实例、部分输入法候选窗）
 - 以管理员身份运行的程序，需要 TransWin 也提权才能调
 - 桌面（`Progman` / `WorkerW`）硬拦截，不会把壁纸调透明
+- 任务栏透明只能开/关系统「透明效果」，不能按百分比调（Win11 XAML 任务栏限制，背景半透强度由系统固定）
 - 个别触控板驱动会拦截 `Alt+滚轮` 组合，此时用键盘快捷键
 
 ## 从源码构建
@@ -167,11 +168,11 @@ Single exe, no runtime to install, no admin rights needed, **Windows 10 1809+ / 
 
 ### Tiny footprint, tiny cost
 
-A **53 KB** exe: no installer, no bundled runtime, no background service. Double-click and it sits in the tray doing everything.
+A **~54 KB** exe: no installer, no bundled runtime, no background service. Double-click and it sits in the tray doing everything.
 
 | Metric | Measured |
 |---|---|
-| Executable | **53 KB** (Chinese 54,272 bytes) / **53.5 KB** (English 54,784 bytes) |
+| Executable | **53.5 KB** (Chinese 54,784 bytes) / **54 KB** (English 55,296 bytes) |
 | Release zip | **~50 KB** (exe + diagnostics tool + manual) |
 | Install / dependencies | **None**. Portable single exe; no bundled runtime, reuses the built-in .NET Framework 4.8 |
 | Private memory (resident) | **~28 MB** |
@@ -188,11 +189,11 @@ Compared with Electron-based tools that ship 100+ MB installers, this one costs 
 - **Works with custom-drawn title bars**: QQ, Docker, Chrome/Electron and similar apps
 - **Touchpad aware**: dozens of tiny `delta` events from one swipe are accumulated into one step instead of slamming to the limit
 - **Keyboard shortcuts**: `Alt+↑` / `Alt+↓` to adjust, `Ctrl+Alt+Shift+R` to reset to 100%, `Ctrl+Alt+Shift+T` to cycle presets
-- **Taskbar transparency**: taskbar (including secondary monitors), via wheel / tray menu / CLI; auto re-applied after Explorer repaints
+- **Taskbar transparency**: one-click toggle of Windows' own "Transparency effects" in the tray menu — translucent background, icons and text always stay opaque
 - **Start with Windows**: one-click toggle in the tray menu, writes `HKCU\...\Run`, never touches system folders
-- **Tray menu**: window diagnostics, taskbar opacity, auto-start, reset all
+- **Tray menu**: window diagnostics, taskbar transparency (system Transparency effects), auto-start, reset all
 - **Single instance**, Per-Monitor V2 DPI aware, runs without elevation
-- **53 KB single exe, no install, zero dependencies, 0% idle CPU, ~28 MB resident**
+- **~54 KB single exe, no install, zero dependencies, 0% idle CPU, ~28 MB resident**
 - Documentation and UI are bilingual (Chinese / English)
 
 ### Quick start
@@ -212,7 +213,7 @@ Full manual: [使用说明.txt](使用说明.txt) (Chinese + English).
 | Action | Effect |
 |---|---|
 | Wheel over the **title bar** | Scroll up = clearer, scroll down = more transparent |
-| Wheel over the **taskbar** | Adjust taskbar opacity |
+| Wheel over the **taskbar** | Not handled; use the tray-menu toggle for taskbar transparency |
 
 Scrolling inside window content is untouched; wheel events with the left/right mouse button held are not intercepted, so drag and selection keep working.
 
@@ -233,7 +234,7 @@ The active bindings are shown in the tray menu and in `%TEMP%\TransWin.status` (
 #### Tray menu
 
 - **Diagnose current window**: tells you whether the window can be made translucent and why
-- **Taskbar opacity**: 100% / 90% / 80% / 70% / 60% / 50%
+- **Taskbar transparency (system Transparency effects)**: tick to enable / disable Windows' Transparency effects; icons stay opaque
 - **Start with Windows (run at logon)**: tick to enable
 - **Restore all windows to opaque**
 
@@ -242,11 +243,11 @@ The active bindings are shown in the tray menu and in `%TEMP%\TransWin.status` (
 ```
 TransWin.exe 0x00123456 180      set the given window's opacity (0-255) and exit
 TransWin.exe --diag 0x00123456   diagnose a window
-TransWin.exe --taskbar 70        set taskbar opacity to 70%
+TransWin.exe --taskbar on|off|status  taskbar transparency (system Transparency effects): on / off / query
 TransWin.exe --autostart on      enable auto-start (off / status)
 ```
 
-`--autostart status` exit code: 0 = enabled, 3 = disabled.
+`--taskbar status` / `--autostart status` exit code: 0 = enabled, 3 = disabled.
 
 ### How it works
 
@@ -259,13 +260,14 @@ TransWin.exe --autostart on      enable auto-start (off / status)
   Final band is capped at 56 logical pixels; full-screen windows get no relaxation.
 - **Touchpad**: one swipe produces dozens of small `delta` events (2–30; a real mouse notch is 120), so TransWin accumulates to 120 before applying one step.
 - **Coordinates**: the process is Per-Monitor V2 DPI aware, otherwise physical pixels from the low-level mouse hook would be misinterpreted as virtual coordinates by `WindowFromPoint`.
-- **Taskbar**: `Shell_TrayWnd` / `Shell_SecondaryTrayWnd` have redirection bitmaps, so the same alpha path works; a timer re-applies it if Explorer clears the layered style.
+- **Taskbar**: on Windows 11 22H2+ the taskbar is drawn with XAML with its background and icons in the same composition layer — whole-window alpha fades the icons, and `SetWindowCompositionAttribute` accent policies and `DWMWA_SYSTEMBACKDROP_TYPE` are both ignored on the XAML taskbar, so the background can only be changed by injecting into explorer. TransWin therefore only toggles Windows' own "Transparency effects" (`EnableTransparency`: translucent background, opaque icons) and no longer applies layered alpha to the taskbar; any `WS_EX_LAYERED` left by older versions is removed at startup.
 
 ### Known limitations
 
 - Some UWP / `WS_EX_NOREDIRECTIONBITMAP` windows may ignore alpha (e.g. some Windows Terminal instances, some IME candidate windows)
 - Programs running as administrator require TransWin to be elevated too
 - The desktop (`Progman` / `WorkerW`) is hard-blocked so the wallpaper never turns translucent
+- Taskbar transparency can only toggle Windows' "Transparency effects"; it cannot be set per percentage (Windows 11 XAML taskbar limitation — the background translucency strength is fixed by Windows)
 - A few touchpad drivers swallow the `Alt+wheel` combination; use the keyboard shortcuts instead
 
 ### Build from source

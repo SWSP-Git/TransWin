@@ -1,4 +1,4 @@
-TransWin · 窗口半透明小工具  v1.8  （中文 / English，英文部分从文件后半开始）
+TransWin · 窗口半透明小工具  v1.9  （中文 / English，英文部分从文件后半开始）
 ==========================================================================
 
 作用：把任意窗口整体调成半透明，直接透出壁纸（不模糊，类似程序卡死时那种"幽灵窗口"观感）。
@@ -20,10 +20,9 @@ TransWin · 窗口半透明小工具  v1.8  （中文 / English，英文部分�
 权限：普通用户即可。个别以管理员身份运行的程序（如某些安装器、系统工具）
       会拒绝被改，需要让 TransWin 也以管理员身份运行才能调它们。
 
-首次运行会在 %TEMP% 下生成三个小文件，删掉不影响使用：
+首次运行会在 %TEMP% 下生成两个小文件，删掉不影响使用：
   TransWin.status     当前热键绑定、钩子状态、计数（排查用）
   TransWin.wheels.txt 滚轮/热键动作日志（排查用）
-  TransWin.taskbar    任务栏目标不透明度（自动维持用）
 
 主要用法：标题栏滚轮
 --------------------------------
@@ -66,18 +65,20 @@ Ctrl + Alt + Shift + T    当前窗口透明度循环：100% -> 86% -> 75% -> 63
 注意：Alt+↑ / Alt+↓ 一旦被本工具全局注册，资源管理器里的「回到上一级目录」就没反应了。
 若不想牺牲这两个键，可在源码里把 UpCandidates / DownCandidates 的首选项改成 Alt+Shift+↑/↓（程序里已有这条备选链）。
 
-任务栏透明度
+任务栏透明
 --------------------------------
-Windows 11 的任务栏（Shell_TrayWnd / 副屏 Shell_SecondaryTrayWnd）同样能调，三种方式：
+Windows 11 的任务栏是 XAML 绘制的，背景和图标在同一个合成层里：给任务栏加整窗 alpha 会把图标一起变淡，
+而外部程序也没法只改任务栏背景（系统不提供入口，要注入 explorer 才能做到）。
+所以 TransWin 不再给任务栏加整窗 alpha，只开关 Windows 自带的「透明效果」
+（设置 -> 个性化 -> 颜色 -> 透明效果）：背景半透明，图标和文字始终保持 100% 不透明。
 
-  1) 悬停滚轮：光标放在任务栏上直接滚（整条任务栏都算，不需要标题栏）
-  2) 托盘菜单：右键托盘 -> 任务栏透明度 -> 100% / 90% / 80% / 70% / 60% / 50%
-  3) 命令行：TransWin.exe --taskbar 70
+  1) 托盘菜单：右键托盘 -> 任务栏透明（系统透明效果），勾选即开、再点一次关闭
+  2) 命令行：TransWin.exe --taskbar on / off / status
+     （status 退出码：0 = 已开启，3 = 未开启）
 
-实测数据：alpha 与百分比精确对应（70% -> 178，50% -> 128，100% -> 255），
-设完 8 秒无回弹。Explorer 重画任务栏时会清掉分层样式，程序每 5 秒检查一次并自动补回
-（日志里会写 taskbar style lost -> re-applied）。
-
+说明：这是系统级开关，会影响所有使用透明效果的系统界面；背景半透的强度由系统固定，
+不能像窗口那样按百分比调（滚轮在任务栏上也不再调透明度）。
+旧版本（v1.8 及以前）给任务栏加的分层样式，v1.9 启动时会自动清掉，图标恢复清晰。
 注意：桌面（Progman/WorkerW）仍然不允许调，避免把壁纸弄成半透明；
 托盘溢出窗口、Alt+Tab 切换器这类系统 UI 也不参与。
 
@@ -85,7 +86,7 @@ Windows 11 的任务栏（Shell_TrayWnd / 副屏 Shell_SecondaryTrayWnd）同样
 --------------------------------
 双击                      查看使用说明 / 当前生效的快捷键
 右键 -> 诊断当前窗口        测这个窗口能不能变半透明，并给出原因和判定带高度
-右键 -> 任务栏透明度        100% / 90% / 80% / 70% / 60% / 50%
+右键 -> 任务栏透明（系统透明效果）  勾选即开启，再点一次取消
 右键 -> 开机自启（登录 Windows 时运行）   勾选即开启，再点一次取消（默认关闭）
 右键 -> 恢复全部窗口不透明
 右键 -> 退出
@@ -131,7 +132,8 @@ HungWindowFromGhostWindow 和"关掉自己"的 DisableProcessWindowsGhosting，
 工作原理
 --------------------------------
 给窗口加上 WS_EX_LAYERED 扩展样式，再用 SetLayeredWindowAttributes 设置统一 alpha。
-系统原生合成层，纯外部 API 调用，不注入目标进程、不修改任何文件、不改注册表。
+系统原生合成层，纯外部 API 调用，不注入目标进程、不修改任何文件；
+注册表只在你手动切换开机自启 / 任务栏透明时写 HKCU 下的当前用户项。
 
 已知限制
 --------------------------------
@@ -145,7 +147,7 @@ HungWindowFromGhostWindow 和"关掉自己"的 DisableProcessWindowsGhosting，
 --------------------------------
 TransWin.exe 0x00123456 180      给指定窗口设置 alpha（0-255），成功返回 0
 TransWin.exe --diag 0x00123456   对指定窗口跑一次诊断并打印结论
-TransWin.exe --taskbar 70        任务栏设成 70% 不透明
+TransWin.exe --taskbar on|off|status  任务栏透明（系统透明效果）开 / 关 / 查询（status：0 开，3 关）
 TransWin.exe --autostart on      开启开机自启（off / status）
 
 排查与日志
@@ -229,10 +231,9 @@ Runtime: .NET Framework 4.8 (built into Windows 10 1903+ and Windows 11)
 Rights:  A normal user is enough. Programs running as administrator will refuse the change;
          run TransWin as administrator too if you need to adjust them.
 
-On first run three small files are created in %TEMP%; deleting them is harmless:
+On first run two small files are created in %TEMP%; deleting them is harmless:
   TransWin.status      active hotkeys, hook state, counters (diagnostics)
   TransWin.wheels.txt  wheel / hotkey action log (diagnostics)
-  TransWin.taskbar     desired taskbar opacity (used for auto re-apply)
 
 Main usage: wheel over the title bar
 --------------------------------
@@ -280,18 +281,23 @@ UpCandidates / DownCandidates in the source to Alt+Shift+Up/Down (the fallback c
 
 Taskbar transparency
 --------------------------------
-The Windows 11 taskbar (Shell_TrayWnd, and Shell_SecondaryTrayWnd on secondary monitors) can be
-adjusted too. Three ways:
+The Windows 11 taskbar is drawn with XAML, with its background and icons in the same composition
+layer. Applying whole-window alpha to it fades the icons too, and no external API can change only
+the taskbar background (that requires injecting into explorer). So TransWin no longer applies
+whole-window alpha to the taskbar; it toggles Windows' own "Transparency effects"
+(Settings -> Personalization -> Colors -> Transparency effects) instead: the background becomes
+translucent while icons and text always stay 100% opaque.
 
-  1) Hover wheel: put the cursor on the taskbar and scroll (the whole bar counts, no title bar)
-  2) Tray menu: right-click the tray icon -> Taskbar opacity -> 100% / 90% / 80% / 70% / 60% / 50%
-  3) Command line: TransWin.exe --taskbar 70
+  1) Tray menu: right-click the tray icon -> Taskbar transparency (system Transparency effects);
+     tick to enable, click again to disable
+  2) Command line: TransWin.exe --taskbar on / off / status
+     (status exit code: 0 = enabled, 3 = disabled)
 
-Measured: alpha maps exactly to the percentage (70% -> 178, 50% -> 128, 100% -> 255) and it
-does not bounce back within 8 seconds. When Explorer repaints the taskbar it clears the layered
-style; TransWin checks every 5 seconds and re-applies it (logged as
-"taskbar style lost -> re-applied").
-
+Note: this is a system-wide switch and affects every shell surface that uses Transparency effects;
+the background translucency strength is fixed by Windows and cannot be adjusted per percentage like
+a window (the wheel over the taskbar no longer changes anything either).
+The layered style that older versions (v1.8 and earlier) put on the taskbar is removed
+automatically at startup in v1.9, restoring crisp icons.
 Note: the desktop (Progman / WorkerW) is still blocked so the wallpaper never becomes
 translucent; shell UI such as the tray overflow window and the Alt+Tab switcher is excluded too.
 
@@ -299,7 +305,7 @@ Tray icon (notification area)
 --------------------------------
 Double-click                   show the manual / currently active hotkeys
 Right-click -> Diagnose current window   test whether this window can be made translucent, with reason and band height
-Right-click -> Taskbar opacity           100% / 90% / 80% / 70% / 60% / 50%
+Right-click -> Taskbar transparency (system Transparency effects)  tick to enable, click again to disable
 Right-click -> Start with Windows (run at logon)   tick to enable, click again to disable (default off)
 Right-click -> Restore all windows to opaque
 Right-click -> Exit
@@ -355,7 +361,8 @@ How it works
 --------------------------------
 Add the WS_EX_LAYERED extended style to the window, then call SetLayeredWindowAttributes to set
 a uniform alpha. It is the system's native composition layer, done purely with external API calls:
-nothing is injected into the target process, no file is modified, no registry key is touched.
+nothing is injected into the target process and no file is modified; the registry is only written
+under HKCU (current user) when you manually toggle auto-start or taskbar transparency.
 
 Known limitations
 --------------------------------
@@ -373,7 +380,7 @@ Special usage (command line)
 --------------------------------
 TransWin.exe 0x00123456 180      set alpha (0-255) on the given window, returns 0 on success
 TransWin.exe --diag 0x00123456   run diagnostics on the given window and print the result
-TransWin.exe --taskbar 70        set taskbar opacity to 70%
+TransWin.exe --taskbar on|off|status  taskbar transparency (system Transparency effects): on / off / query (status: 0 on, 3 off)
 TransWin.exe --autostart on      enable auto-start (off / status)
 
 Diagnostics and logs

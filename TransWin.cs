@@ -642,14 +642,17 @@ namespace TransWin
                 return 2;
             }
 
-            // 任务栏模式: TransWin.exe --taskbar 70  -> 任务栏设成 70% 不透明
+            // 任务栏透明（系统「透明效果」开关）: TransWin.exe --taskbar on|off|status
             if (args.Length >= 2 && args[0] == "--taskbar")
             {
-                int pct;
-                if (!int.TryParse(args[1], out pct))
-                    return 2;
-                int n = SetTaskbarOpacity(pct);
-                return n > 0 ? 0 : 1;
+                string mode = args[1].ToLowerInvariant();
+                if (mode == "on")
+                    return SetTaskbarTransparency(true) ? 0 : 1;
+                if (mode == "off")
+                    return SetTaskbarTransparency(false) ? 0 : 1;
+                if (mode == "status")
+                    return IsTaskbarTransparencyEnabled() ? 0 : 3;
+                return 2;
             }
 
             // 命令行模式: TransWin.exe 0x00123456 180 -> 设置透明度后立即退出
@@ -674,6 +677,10 @@ namespace TransWin
             single = new System.Threading.Mutex(true, "TransWin.SingleInstance.7A1F3C", out createdNew);
             if (!createdNew)
                 return 0;
+
+            // 旧版本用整窗 alpha 调过任务栏（图标也会跟着变淡），升级后清掉遗留的分层样式
+            try { File.Delete(Path.Combine(Path.GetTempPath(), "TransWin.taskbar")); } catch { }
+            CleanupLegacyTaskbar();
 
             msgWin = new MessageWindow();
             cycleKey = BindFirst(HK_CYCLE, CycleCandidates);
@@ -700,7 +707,7 @@ namespace TransWin
             {
                 tickCount++;
                 DumpWheels();
-                MaintainTaskbar();
+                CleanupLegacyTaskbar();
                 if (wheelSeen != lastStatusSeen)
                 {
                     WriteStatus();
@@ -861,20 +868,25 @@ namespace TransWin
             });
             menu.Items.Add(Loc.T("记录滚轮日志（30 秒，排查用）", "Log wheel events (30 s, for troubleshooting)"), null, delegate { StartWheelLog(); });
 
-            ToolStripMenuItem tbMenu = new ToolStripMenuItem(Loc.T("任务栏透明度", "Taskbar opacity"));
-            int[] presets = { 100, 90, 80, 70, 60, 50 };
-            foreach (int p in presets)
+            taskbarTransItem = new ToolStripMenuItem(Loc.T("任务栏透明（系统透明效果）", "Taskbar transparency (system Transparency effects)"));
+            taskbarTransItem.Click += delegate
             {
-                int value = p;
-                tbMenu.DropDownItems.Add(value + "%", null, delegate
+                bool want = !IsTaskbarTransparencyEnabled();
+                if (SetTaskbarTransparency(want))
                 {
-                    int n = SetTaskbarOpacity(value);
-                    SetStatus(Loc.T("TransWin · 任务栏 " + value + "%（影响 " + n + " 个任务栏窗口）",
-                                    "TransWin · taskbar " + value + "% (" + n + " taskbar windows)"));
-                    LogAction("taskbar preset=" + value + "% applied=" + n);
-                });
-            }
-            menu.Items.Add(tbMenu);
+                    taskbarTransItem.Checked = want;
+                    SetStatus(Loc.T("TransWin · 任务栏透明（系统透明效果）已" + (want ? "开启" : "关闭"),
+                                    "TransWin · taskbar transparency (system Transparency effects) " + (want ? "on" : "off")));
+                    LogAction("taskbar transparency -> " + (want ? "on" : "off"));
+                }
+                else
+                {
+                    MessageBox.Show(Loc.T("写入注册表失败，可能被安全软件拦截：\n",
+                                          "Failed to write the registry (possibly blocked by security software):\n") + PersonalizeKeyPath,
+                        "TransWin", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                }
+            };
+            menu.Items.Add(taskbarTransItem);
 
             autoStartItem = new ToolStripMenuItem(Loc.T("开机自启（登录时运行）", "Start with Windows (at logon)"));
             autoStartItem.Click += delegate
@@ -895,7 +907,11 @@ namespace TransWin
                 }
             };
             menu.Items.Add(autoStartItem);
-            menu.Opening += delegate { if (autoStartItem != null) autoStartItem.Checked = IsAutoStartEnabled(); };
+            menu.Opening += delegate
+            {
+                if (autoStartItem != null) autoStartItem.Checked = IsAutoStartEnabled();
+                if (taskbarTransItem != null) taskbarTransItem.Checked = IsTaskbarTransparencyEnabled();
+            };
 
             menu.Items.Add(Loc.T("恢复全部窗口不透明", "Restore all windows to opaque"), null, delegate
             {
@@ -918,7 +934,8 @@ namespace TransWin
                 "  循环档位 " + (cycleKey != null ? cycleKey : "（未绑定）") + "\n\n" +
                 "鼠标滚轮：\n" +
                 "  光标停在窗口标题栏上滚：上滚更清晰、下滚更透明，最透明到 90%。\n" +
-                "  任务栏上直接滚也可调；任意位置可用 Alt+滚轮 / Ctrl+Alt+滚轮。\n\n" +
+                "  任意位置可用 Alt+滚轮 / Ctrl+Alt+滚轮。\n\n" +
+                "任务栏透明：托盘菜单 -> 任务栏透明（系统透明效果）开关，图标始终保持不透明。\n\n" +
                 "注意：Alt+↑ / Alt+↓ 被全局占用后，资源管理器的「上一级」快捷键会失效。\n" +
                 "调不动时：右键托盘 -> 记录滚轮日志（30 秒）/ 诊断当前窗口。";
             string en =
@@ -929,7 +946,8 @@ namespace TransWin
                 "  cycle presets      " + (cycleKey != null ? cycleKey : "(unbound)") + "\n\n" +
                 "Mouse wheel:\n" +
                 "  Hover a window title bar and scroll: up = clearer, down = more transparent (max 90% transparent).\n" +
-                "  Wheel over the taskbar adjusts it too; Alt+wheel or Ctrl+Alt+wheel works anywhere in a window.\n\n" +
+                "  Alt+wheel or Ctrl+Alt+wheel works anywhere in a window.\n\n" +
+                "Taskbar transparency: tray menu -> Taskbar transparency (system Transparency effects); icons always stay opaque.\n\n" +
                 "Note: once Alt+Up / Alt+Down are registered globally, Explorer's \"go up one folder\" shortcut stops working.\n" +
                 "If nothing happens: right-click tray -> Log wheel events (30 s) / Diagnose window.";
             MessageBox.Show(Loc.T(zh, en), "TransWin", MessageBoxButtons.OK, MessageBoxIcon.Information);
@@ -939,6 +957,64 @@ namespace TransWin
         const string RunKeyPath = @"Software\Microsoft\Windows\CurrentVersion\Run";
         const string RunValueName = "TransWin";
         static ToolStripMenuItem autoStartItem;
+        static ToolStripMenuItem taskbarTransItem;
+
+        // ---------- 任务栏透明：只切 Windows 自己的「透明效果」 ----------
+        // Win11 22H2+ 的任务栏是 XAML 画的（背景和图标同一合成层），窗口级 alpha 会把图标一起变淡，
+        // SetWindowCompositionAttribute 的 accent policy 也被忽略；不注入 explorer 就改不了背景。
+        // 所以这里只开关系统的「透明效果」（设置 -> 个性化 -> 颜色 -> 透明效果），背景半透、图标始终 100%。
+        const string PersonalizeKeyPath = @"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize";
+        const string TransparencyValueName = "EnableTransparency";
+
+        internal static bool IsTaskbarTransparencyEnabled()
+        {
+            try
+            {
+                using (RegistryKey k = Registry.CurrentUser.OpenSubKey(PersonalizeKeyPath, false))
+                {
+                    if (k == null)
+                        return true;
+                    object v = k.GetValue(TransparencyValueName);
+                    if (v is int)
+                        return (int)v != 0;
+                    return true;
+                }
+            }
+            catch
+            {
+                return true;
+            }
+        }
+
+        internal static bool SetTaskbarTransparency(bool on)
+        {
+            try
+            {
+                using (RegistryKey k = Registry.CurrentUser.OpenSubKey(PersonalizeKeyPath, true))
+                {
+                    if (k == null)
+                        return false;
+                    k.SetValue(TransparencyValueName, on ? 1 : 0, RegistryValueKind.DWord);
+                }
+            }
+            catch
+            {
+                return false;
+            }
+            // 通知 Explorer / DWM 立即生效
+            try
+            {
+                IntPtr res;
+                IntPtr str = Marshal.StringToHGlobalUni("ImmersiveColorSet");
+                try
+                {
+                    Nat.SendMessageTimeout(new IntPtr(0xFFFF), 0x001A, IntPtr.Zero, str, Nat.SMTO_ABORTIFHUNG, 2000, out res);
+                }
+                finally { Marshal.FreeHGlobal(str); }
+            }
+            catch { }
+            return true;
+        }
 
         static string AutoStartCommand()
         {
@@ -1033,8 +1109,8 @@ namespace TransWin
         {
             IntPtr h = Nat.GetForegroundWindow();
 
-            // 桌面/任务栏不调，避免把壁纸弄透明
-            if (IsShellOrDesktop(h))
+            // 桌面/任务栏不调：桌面会把壁纸弄透明，任务栏整窗 alpha 会把图标一起变淡
+            if (IsShellOrDesktop(h) || IsTaskbar(h))
             {
                 LogAction("hotkey id=" + id + " -> shell/desktop skipped tgt=0x" + h.ToInt64().ToString("x") +
                     "(" + ClassOf(h) + ")");
@@ -1130,10 +1206,11 @@ namespace TransWin
                 bool blocked = (Nat.GetAsyncKeyState(0x02) & 0x8000) != 0
                             || (Nat.GetAsyncKeyState(0x04) & 0x8000) != 0;
 
-                // 桌面/任务栏一律不碰，否则会把壁纸调透明
-                if (IsShellOrDesktop(target))
+                // 桌面/任务栏一律不碰：桌面会把壁纸调透明，任务栏整窗 alpha 会把图标一起变淡
+                if (IsShellOrDesktop(target) || IsTaskbar(target))
                 {
-                    WheelLog(data.pt, delta, target, under, root, fg, 0, "shell/desktop", false, "");
+                    WheelLog(data.pt, delta, target, under, root, fg, 0,
+                        IsTaskbar(target) ? "taskbar (system transparency)" : "shell/desktop", false, "");
                     return Nat.CallNextHookEx(mouseHook, nCode, wParam, lParam);
                 }
 
@@ -1145,12 +1222,6 @@ namespace TransWin
                     why = "delta=0";
                 else if (blocked)
                     why = "button-held";
-                else if (IsTaskbar(target))
-                {
-                    // 任务栏本身不滚动，所以整条任务栏都可以用滚轮调
-                    hit = true;
-                    why = "taskbar";
-                }
                 else
                 {
                     Nat.RECT frame;
@@ -1184,8 +1255,6 @@ namespace TransWin
                         bool ok;
                         byte a = Opacity.Step(target, steps * Opacity.WheelStep, out ok);
                         wheelHandled++;
-                        if (IsTaskbar(target) && ok)
-                            NoteTaskbarFromAlpha(a);
                         result = "steps=" + steps + " ok=" + ok + " set=" + a + " readback=" + Opacity.GetAlpha(target);
                         SetStatus(ok ? Describe(target, a) : Loc.T("TransWin · 该窗口拒绝修改（可能需要管理员权限）", "TransWin · this window refused the change (may need admin rights)"));
                     }
@@ -1371,7 +1440,7 @@ namespace TransWin
             return sb.ToString();
         }
 
-        /// 桌面不能调；任务栏是独立窗口，调它不影响壁纸，所以放行
+        /// 桌面和托盘等 shell 窗口一律不调（任务栏单独用 IsTaskbar 判断，也一律不调）
         static bool IsShellOrDesktop(IntPtr h)
         {
             string c = ClassOf(h);
@@ -1403,71 +1472,19 @@ namespace TransWin
             return list;
         }
 
-        /// 把任务栏设成指定不透明度（0-100），返回生效的窗口数
-        internal static int SetTaskbarOpacity(int percent)
+        /// 旧版本给任务栏挂过 WS_EX_LAYERED + LWA_ALPHA（图标也会一起变淡）。
+        /// Win11 22H2+ 的 XAML 任务栏没法只调背景，所以升级后把遗留的分层样式清掉，恢复图标不透明。
+        internal static void CleanupLegacyTaskbar()
         {
-            if (percent < 0) percent = 0;
-            if (percent > 100) percent = 100;
-            byte alpha = (byte)Math.Round(percent * 255.0 / 100.0);
-            int n = 0;
-            foreach (IntPtr h in AllTaskbars())
-            {
-                if (Opacity.Apply(h, alpha))
-                    n++;
-            }
-            if (n > 0)
-                NoteTaskbarAlpha(percent);
-            return n;
-        }
-
-        static int taskbarPercent = -1;
-        static string TaskbarStatePath
-        {
-            get { return Path.Combine(Path.GetTempPath(), "TransWin.taskbar"); }
-        }
-
-        /// 记住目标值（写盘，命令行实例和托盘实例共享同一个值）
-        internal static void NoteTaskbarAlpha(int percent)
-        {
-            taskbarPercent = percent;
-            try { File.WriteAllText(TaskbarStatePath, percent.ToString(CultureInfo.InvariantCulture)); }
-            catch { }
-        }
-
-        /// 滚轮直接调任务栏后，同步目标值，避免"维持"把它拉回旧值
-        internal static void NoteTaskbarFromAlpha(byte alpha)
-        {
-            NoteTaskbarAlpha((int)Math.Round(alpha * 100.0 / 255.0));
-        }
-
-        /// Explorer 重画任务栏时会清掉分层样式，这里只在样式丢失时补回
-        internal static void MaintainTaskbar()
-        {
-            if (taskbarPercent < 0)
-            {
-                try
-                {
-                    if (File.Exists(TaskbarStatePath))
-                    {
-                        int p;
-                        if (int.TryParse(File.ReadAllText(TaskbarStatePath).Trim(), out p) && p >= 0 && p <= 100)
-                            taskbarPercent = p;
-                    }
-                }
-                catch { }
-            }
-            if (taskbarPercent < 0)
-                return;
-
-            byte want = (byte)Math.Round(taskbarPercent * 255.0 / 100.0);
             foreach (IntPtr h in AllTaskbars())
             {
                 int ex = Nat.GetWindowLong(h, Nat.GWL_EXSTYLE);
                 if ((ex & Nat.WS_EX_LAYERED) == 0)
-                {
-                    Opacity.Apply(h, want);
-                    LogAction("taskbar style lost -> re-applied " + taskbarPercent + "%");
-                }
+                    continue;
+                Opacity.Apply(h, 255);   // 先把 alpha 复原，再摘掉分层样式
+                ex = Nat.GetWindowLong(h, Nat.GWL_EXSTYLE);
+                Nat.SetWindowLong(h, Nat.GWL_EXSTYLE, ex & ~Nat.WS_EX_LAYERED);
+                LogAction("taskbar legacy layered style removed");
             }
         }
 
