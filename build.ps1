@@ -1,4 +1,19 @@
 ﻿#requires -Version 5.1
+# TransWin build script
+# Copyright (C) 2026 SWSP-Git
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
 <#
     一键构建 TransWin（中文版 + 英文版，同一版本号，平行发布）
     用法: powershell -ExecutionPolicy Bypass -File build.ps1

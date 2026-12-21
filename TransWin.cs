@@ -1,4 +1,19 @@
 // TransWin - 让任意窗口整体半透明（透出壁纸，不做模糊）
+// Copyright (C) 2026 SWSP-Git
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
+//
 // 编译: csc /nologo /codepage:65001 /target:winexe /platform:anycpu /optimize+ /out:TransWin.exe ^
 //          /r:System.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll TransWin.cs
 using System;
