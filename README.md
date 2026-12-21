@@ -310,4 +310,6 @@ Windows 11 Pro 10.0.26300 / 2560×1600 @150% / .NET Framework 4.8
 
 ## License
 
-[MIT](LICENSE) © SWSP-Git
+[GPL-3.0](LICENSE) © 2026 SWSP-Git
+
+本项目以 GNU General Public License v3.0 发布：可自由使用、修改和再分发，分发衍生作品时须同样以 GPL-3.0 开源并提供对应源代码。
